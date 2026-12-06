@@ -41,7 +41,7 @@ public final class LowStockWarning {
         }
         LAST.put(payload.pos(), now);
         minecraft.gui.setOverlayMessage(
-                Component.translatable("hud.safehaven.low_stock", CostRules.days(payload.remainingTicks()))
+                Component.translatable("hud.safehaven.low_stock", CostRules.days(payload.remainingTicks(), ClientLocale.current()))
                         .withStyle(ChatFormatting.RED),
                 false);
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.value(), 0.8F, 0.6F));

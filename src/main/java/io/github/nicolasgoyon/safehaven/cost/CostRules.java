@@ -1,5 +1,8 @@
 package io.github.nicolasgoyon.safehaven.cost;
 
+import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 
 /**
@@ -62,27 +65,59 @@ public final class CostRules {
     }
 
     /**
-     * Gives the number of game days that a stack lasts, as a text.
+     * Gives the number of game days that a stack lasts, as a text with a decimal point.
      *
      * @param ticksPerItem the number of ticks for each item
      * @return the days with one decimal, or with no decimal for a full number. Example: "10" or "2.5".
      */
     public static String stackDays(int ticksPerItem) {
-        return days(duration(STACK_SIZE, ticksPerItem));
+        return stackDays(ticksPerItem, Locale.ROOT);
     }
 
     /**
-     * Gives a time in game days, as a text.
+     * Gives the number of game days that a stack lasts, as a text in the number format of a language.
+     *
+     * @param ticksPerItem the number of ticks for each item
+     * @param locale the language of the text
+     * @return the days with one decimal, or with no decimal for a full number. Example: "10" or "2,5" in French.
+     */
+    public static String stackDays(int ticksPerItem, Locale locale) {
+        return days(duration(STACK_SIZE, ticksPerItem), locale);
+    }
+
+    /**
+     * Gives a time in game days, as a text with a decimal point.
      *
      * @param ticks the time in ticks
      * @return the days with one decimal, or with no decimal for a full number
      */
     public static String days(long ticks) {
+        return days(ticks, Locale.ROOT);
+    }
+
+    /**
+     * Gives a time in game days, as a text in the number format of a language. The text has no group separator, so
+     * that the font of the game can show it.
+     *
+     * @param ticks the time in ticks
+     * @param locale the language of the text
+     * @return the days with one decimal, or with no decimal for a full number. Example: "10,1" in French.
+     */
+    public static String days(long ticks, Locale locale) {
         long tenths = Math.round(Math.max(0L, ticks) * 10.0 / TICKS_PER_DAY);
-        if (tenths % 10 == 0) {
-            return Long.toString(tenths / 10);
-        }
-        return String.format(Locale.ROOT, "%d.%d", tenths / 10, tenths % 10);
+        DecimalFormat format = new DecimalFormat("0.#", DecimalFormatSymbols.getInstance(locale));
+        format.setGroupingUsed(false);
+        return format.format(BigDecimal.valueOf(tenths, 1));
+    }
+
+    /**
+     * Gives the locale of a language code of the game.
+     *
+     * @param languageCode the code of the game, for example "fr_fr" or "en_us"
+     * @return the locale, for example the French locale of France
+     */
+    public static Locale localeOf(String languageCode) {
+        return Locale.forLanguageTag(languageCode.replace('_', '-'));
     }
 
     /**
