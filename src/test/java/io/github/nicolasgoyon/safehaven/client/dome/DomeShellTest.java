@@ -16,28 +16,62 @@ class DomeShellTest {
     }
 
     @Test
-    void eachVertexIsOnTheUpperHalfOfTheUnitSphere() {
-        float minY = 1.0F;
-        float maxY = 0.0F;
-        for (int v = 0; v < DomeShell.VERTEX_COUNT; v++) {
-            double x = DomeShell.unitX(v);
-            double y = DomeShell.unitY(v);
-            double z = DomeShell.unitZ(v);
-            assertEquals(1.0, Math.sqrt(x * x + y * y + z * z), 1e-5, "Vertex " + v);
-            assertTrue(y >= -1e-6, "Vertex " + v + " is under the horizon");
-            minY = Math.min(minY, (float) y);
-            maxY = Math.max(maxY, (float) y);
+    void eachVertexIsOnTheCapOfTheUnitSphere() {
+        for (int percent : new int[] {DomeShell.DEFAULT_CAP_HEIGHT, DomeShell.MAX_CAP_HEIGHT, 10}) {
+            DomeShell.Cap cap = DomeShell.cap(percent);
+            double baseY = 1.0 - 2.0 * percent / 100.0;
+            assertEquals(baseY, cap.baseY(), 1e-6);
+            float minY = 1.0F;
+            float maxY = -1.0F;
+            for (int v = 0; v < DomeShell.VERTEX_COUNT; v++) {
+                double x = cap.x(v);
+                double y = cap.y(v);
+                double z = cap.z(v);
+                assertEquals(1.0, Math.sqrt(x * x + y * y + z * z), 1e-5, "Vertex " + v);
+                assertTrue(y >= baseY - 1e-6, "Vertex " + v + " is under the base");
+                assertEquals((y - baseY) / (1.0 - baseY), cap.heightFraction(v), 1e-5);
+                minY = Math.min(minY, (float) y);
+                maxY = Math.max(maxY, (float) y);
+            }
+            assertEquals(baseY, minY, 1e-6, "The cap touches its base circle");
+            assertEquals(1.0, maxY, 1e-6, "The cap has a top");
         }
-        assertEquals(0.0, minY, 1e-6, "The dome touches the horizon");
-        assertEquals(1.0, maxY, 1e-6, "The dome has a top");
+        assertEquals(0.0, DomeShell.cap(DomeShell.MAX_CAP_HEIGHT).baseY(), 1e-6, "50 % gives a hemisphere");
     }
 
     @Test
-    void theQuadsCloseAroundTheVerticalAxis() {
-        int lastSegment = DomeShell.SEGMENTS - 1;
-        int lastQuadOfFirstRing = lastSegment * 4;
-        assertEquals(DomeShell.unitX(0), DomeShell.unitX(lastQuadOfFirstRing + 1), EPSILON);
-        assertEquals(DomeShell.unitZ(0), DomeShell.unitZ(lastQuadOfFirstRing + 1), EPSILON);
+    void theDefaultCapIsAQuarterOfTheSphereDiameter() {
+        double base = 75.0;
+        double sphere = DomeShell.sphereRadius(base, DomeShell.DEFAULT_CAP_HEIGHT);
+        assertEquals(base / Math.sqrt(0.75), sphere, 1e-9);
+        double depth = DomeShell.centreDepth(base, DomeShell.DEFAULT_CAP_HEIGHT);
+        double height = sphere - depth;
+        assertEquals(0.25 * 2.0 * sphere, height, 1e-9, "The cap height is 25 % of the diameter");
+        assertEquals(base, Math.sqrt(sphere * sphere - depth * depth), 1e-9, "The base circle is the area circle");
+        assertEquals(base * DomeShell.cap(DomeShell.DEFAULT_CAP_HEIGHT).baseY() / Math.sqrt(0.75), depth, 1e-4);
+        assertEquals(base, DomeShell.sphereRadius(base, 50), 1e-9, "A hemisphere has the radius of the area");
+        assertEquals(0.0, DomeShell.centreDepth(base, 50), 1e-9);
+        assertEquals(DomeShell.sphereRadius(base, 5), DomeShell.sphereRadius(base, 1), 1e-9, "The minimum is 5 %");
+    }
+
+    @Test
+    void theBandNearTheRimOfTheCapFadesIn() {
+        assertEquals(0.0, DomeShell.baseFade(0.0), EPSILON, "No line at the rim");
+        assertEquals(1.0, DomeShell.baseFade(0.35), EPSILON);
+        assertEquals(1.0, DomeShell.baseFade(1.0), EPSILON);
+        assertTrue(DomeShell.baseFade(0.05) < DomeShell.baseFade(0.25));
+    }
+
+    @Test
+    void theCapFloatsAboveTheAreaAndIsWiderThanTheArea() {
+        assertEquals(75.0, DomeShell.elevation(75, DomeShell.DEFAULT_ELEVATION), EPSILON);
+        assertEquals(112.5, DomeShell.elevation(75, 150), EPSILON);
+        assertEquals(48.0, DomeShell.elevation(20, DomeShell.DEFAULT_ELEVATION), EPSILON, "A small area");
+        assertEquals(48.0, DomeShell.elevation(75, 0), EPSILON, "The minimum height");
+        assertEquals(225.0, DomeShell.elevation(75, 1000), EPSILON, "The maximum is 300 %");
+        assertEquals(112.5, DomeShell.rimRadius(75, DomeShell.DEFAULT_WIDTH), EPSILON);
+        assertEquals(37.5, DomeShell.rimRadius(75, 10), EPSILON, "The minimum is 50 %");
+        assertEquals(225.0, DomeShell.rimRadius(75, 900), EPSILON, "The maximum is 300 %");
     }
 
     @Test

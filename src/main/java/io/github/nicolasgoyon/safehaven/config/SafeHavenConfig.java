@@ -351,20 +351,29 @@ public final class SafeHavenConfig {
         /** The maximum opacity of the ring, in percent. */
         private final ModConfigSpec.IntValue ringOpacity;
 
-        /** The opacity of the surface of the hemisphere dome, in percent. */
+        /** The opacity of the surface of the far dome, in percent. */
         private final ModConfigSpec.IntValue domeOpacity;
 
-        /** The opacity of the rim of the hemisphere dome, in percent. */
+        /** The opacity of the rim of the far dome, in percent. */
         private final ModConfigSpec.IntValue rimBrightness;
 
-        /** The distance from the edge where the hemisphere dome starts to fade in, in blocks. */
+        /** The distance from the edge where the far dome starts to fade in, in blocks. */
         private final ModConfigSpec.IntValue fadeStart;
 
-        /** The distance from the edge where the hemisphere dome has its full light, in blocks. */
+        /** The distance from the edge where the far dome has its full light, in blocks. */
         private final ModConfigSpec.IntValue fadeEnd;
 
-        /** The maximum distance from the edge of an area where the client shows the hemisphere dome, in blocks. */
+        /** The maximum distance from the edge of an area where the client shows the far dome, in blocks. */
         private final ModConfigSpec.IntValue clientFarDistance;
+
+        /** The height of the cap of the far dome, in percent of the diameter of its sphere. */
+        private final ModConfigSpec.IntValue capHeight;
+
+        /** The height of the rim of the far dome above the beacon, in percent of the radius of the area. */
+        private final ModConfigSpec.IntValue elevation;
+
+        /** The radius of the rim of the far dome, in percent of the radius of the area. */
+        private final ModConfigSpec.IntValue width;
 
         /** True if the client warns the player when the stock of a beacon is low. */
         private final ModConfigSpec.BooleanValue lowStockWarning;
@@ -388,28 +397,41 @@ public final class SafeHavenConfig {
             ringOpacity = builder.comment("The maximum opacity of the ring, in percent. 0: no ring.")
                     .translation(key("ringOpacity"))
                     .defineInRange("ringOpacity", DomeColors.DEFAULT_RING_OPACITY, 0, 100);
-            domeOpacity = builder.comment("The opacity of the surface of the hemisphere dome (the view from far), in "
+            domeOpacity = builder.comment("The opacity of the surface of the far dome (the view from far), in "
                             + "percent. The dome uses the color of the veil.")
                     .translation(key("domeOpacity"))
                     .defineInRange("domeOpacity", DomeShell.DEFAULT_SURFACE_OPACITY, 0, 100);
-            rimBrightness = builder.comment("The opacity of the bright rim of the hemisphere dome, in percent. "
+            rimBrightness = builder.comment("The opacity of the bright rim of the far dome, in percent. "
                             + "0: no rim.")
                     .translation(key("rimBrightness"))
                     .defineInRange("rimBrightness", DomeShell.DEFAULT_RIM_BRIGHTNESS, 0, 100);
             fadeStart = builder.comment("The horizontal distance in blocks from the edge of the area where the "
-                            + "hemisphere dome starts to show. Nearer, the client shows only the veil and the ring.")
+                            + "far dome starts to show. Nearer, the client shows only the veil and the ring.")
                     .translation(key("fadeStart"))
                     .defineInRange("fadeStart", DomeShell.DEFAULT_FADE_START, 0, 1024);
             fadeEnd = builder.comment("The horizontal distance in blocks from the edge of the area where the "
-                            + "hemisphere dome has its full light. A value less than fadeStart gives no fade.")
+                            + "far dome has its full light. A value less than fadeStart gives no fade.")
                     .translation(key("fadeEnd"))
                     .defineInRange("fadeEnd", DomeShell.DEFAULT_FADE_END, 0, 1024);
             clientFarDistance = builder.comment("The maximum horizontal distance in blocks from the edge of an area "
-                            + "where the client shows the hemisphere dome. The server option dome.farDistance also "
+                            + "where the client shows the far dome. The server option dome.farDistance also "
                             + "limits this distance.")
                     .translation(key("clientFarDistance"))
                     .defineInRange(
                             "farDistance", AreaVisibility.DEFAULT_FAR_DISTANCE, 0, AreaVisibility.MAX_FAR_DISTANCE);
+            capHeight = builder.comment("The height of the far dome, in percent of the diameter of its sphere. 50 "
+                            + "gives a half sphere. A smaller value gives a flatter cupola.")
+                    .translation(key("capHeight"))
+                    .defineInRange(
+                            "capHeight", DomeShell.DEFAULT_CAP_HEIGHT, DomeShell.MIN_CAP_HEIGHT,
+                            DomeShell.MAX_CAP_HEIGHT);
+            elevation = builder.comment("The height of the rim of the far dome above the beacon, in percent of the "
+                            + "radius of the area. The height is 48 blocks at least.")
+                    .translation(key("elevation"))
+                    .defineInRange("elevation", DomeShell.DEFAULT_ELEVATION, 0, DomeShell.MAX_ELEVATION);
+            width = builder.comment("The radius of the rim of the far dome, in percent of the radius of the area.")
+                    .translation(key("width"))
+                    .defineInRange("width", DomeShell.DEFAULT_WIDTH, DomeShell.MIN_WIDTH, DomeShell.MAX_WIDTH);
             builder.pop();
 
             builder.comment("The warnings of the beacons.").translation(key("warnings")).push("warnings");
@@ -457,7 +479,7 @@ public final class SafeHavenConfig {
         }
 
         /**
-         * Gives the opacity of the surface of the hemisphere dome.
+         * Gives the opacity of the surface of the far dome.
          *
          * @return the value of the option {@code dome.domeOpacity}, in percent
          */
@@ -466,7 +488,7 @@ public final class SafeHavenConfig {
         }
 
         /**
-         * Gives the opacity of the rim of the hemisphere dome.
+         * Gives the opacity of the rim of the far dome.
          *
          * @return the value of the option {@code dome.rimBrightness}, in percent
          */
@@ -475,7 +497,7 @@ public final class SafeHavenConfig {
         }
 
         /**
-         * Gives the distance from the edge where the hemisphere dome starts to fade in.
+         * Gives the distance from the edge where the far dome starts to fade in.
          *
          * @return the value of the option {@code dome.fadeStart}, in blocks
          */
@@ -484,7 +506,7 @@ public final class SafeHavenConfig {
         }
 
         /**
-         * Gives the distance from the edge where the hemisphere dome has its full light.
+         * Gives the distance from the edge where the far dome has its full light.
          *
          * @return the larger value of the options {@code dome.fadeEnd} and {@code dome.fadeStart}, in blocks
          */
@@ -493,12 +515,39 @@ public final class SafeHavenConfig {
         }
 
         /**
-         * Gives the maximum distance from the edge of an area where the client shows the hemisphere dome.
+         * Gives the maximum distance from the edge of an area where the client shows the far dome.
          *
          * @return the value of the client option {@code dome.farDistance}, in blocks
          */
         public int farDistance() {
             return clientFarDistance.getAsInt();
+        }
+
+        /**
+         * Gives the height of the cap of the far dome.
+         *
+         * @return the value of the client option {@code dome.capHeight}, in percent of the diameter of the sphere
+         */
+        public int capHeight() {
+            return capHeight.getAsInt();
+        }
+
+        /**
+         * Gives the height of the rim of the far dome above the beacon.
+         *
+         * @return the value of the client option {@code dome.elevation}, in percent of the radius of the area
+         */
+        public int elevation() {
+            return elevation.getAsInt();
+        }
+
+        /**
+         * Gives the radius of the rim of the far dome.
+         *
+         * @return the value of the client option {@code dome.width}, in percent of the radius of the area
+         */
+        public int width() {
+            return width.getAsInt();
         }
 
         /**
