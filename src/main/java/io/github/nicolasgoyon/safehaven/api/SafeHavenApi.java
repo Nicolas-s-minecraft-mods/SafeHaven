@@ -90,6 +90,10 @@ public final class SafeHavenApi {
      *
      * <p>The beacon updates its state at once. It posts the {@link BeaconFunctionEvent} events of the change.
      *
+     * <p>The function takes the place of the vanilla powers of its slot, as in the beacon screen. A primary function
+     * removes the vanilla primary power and the "primary power II". A secondary function removes the vanilla secondary
+     * power. The method does not check the pyramid level: under its level, the function is not active.
+     *
      * @param level the dimension
      * @param pos the position of the beacon
      * @param function the new function, or {@code null} to remove the function

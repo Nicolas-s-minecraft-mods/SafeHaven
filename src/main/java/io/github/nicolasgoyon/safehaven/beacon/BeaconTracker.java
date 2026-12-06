@@ -4,6 +4,7 @@ import io.github.nicolasgoyon.safehaven.api.ActiveBeacon;
 import io.github.nicolasgoyon.safehaven.api.BeaconArea;
 import io.github.nicolasgoyon.safehaven.api.BeaconFunction;
 import io.github.nicolasgoyon.safehaven.api.BeaconFunctionEvent;
+import io.github.nicolasgoyon.safehaven.api.PowerSlot;
 import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import io.github.nicolasgoyon.safehaven.config.SafeHavenConfig;
 import io.github.nicolasgoyon.safehaven.cost.BeaconStock;
@@ -18,10 +19,12 @@ import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.common.NeoForge;
@@ -267,6 +270,7 @@ public final class BeaconTracker {
 
     /**
      * Sets the function of a beacon in a loaded chunk, and updates its record and its dome at once.
+     * The function removes the vanilla powers of its slot (see {@link #removeReplacedPowers}).
      *
      * @param level the dimension
      * @param pos the position of the beacon
@@ -285,12 +289,35 @@ public final class BeaconTracker {
             beacon.removeData(ModRegistries.BEACON_FUNCTION);
         } else {
             beacon.setData(ModRegistries.BEACON_FUNCTION, function.location());
+            removeReplacedPowers(beacon, Objects.requireNonNull(ModRegistries.FUNCTIONS.get(function)).slot());
         }
         update(level, beacon);
         if (((BeaconLoadState) beacon).safehaven$loadState() == BeaconLoadRules.READY) {
             BeamBeacons.update(level, beacon);
         }
         return true;
+    }
+
+    /**
+     * Removes the vanilla powers that a power of a mod replaces, with the rule {@link PowerSelectionRule#replace}. The
+     * beacon screen, the commands and the API use this method.
+     *
+     * @param beacon the beacon
+     * @param slot the slot of the power of a mod
+     */
+    private static void removeReplacedPowers(BeaconBlockEntity beacon, PowerSlot slot) {
+        BeaconBlockEntityAccessor vanilla = (BeaconBlockEntityAccessor) beacon;
+        Holder<MobEffect> primary = vanilla.safehaven$getPrimaryPower();
+        Holder<MobEffect> secondary = vanilla.safehaven$getSecondaryPower();
+        PowerSelectionRule.Selection kept =
+                PowerSelectionRule.replace(primary != null, VanillaPowers.secondaryKind(primary, secondary), slot);
+        if (!kept.primary()) {
+            vanilla.safehaven$setPrimaryPower(null);
+        }
+        if (!kept.secondary()) {
+            vanilla.safehaven$setSecondaryPower(null);
+        }
+        beacon.setChanged();
     }
 
     /**

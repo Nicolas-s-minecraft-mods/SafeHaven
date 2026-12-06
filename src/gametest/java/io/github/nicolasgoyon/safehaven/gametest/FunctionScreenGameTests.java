@@ -3,6 +3,7 @@ package io.github.nicolasgoyon.safehaven.gametest;
 import io.github.nicolasgoyon.safehaven.SafeHaven;
 import io.github.nicolasgoyon.safehaven.api.BeaconFunction;
 import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
+import io.github.nicolasgoyon.safehaven.beacon.VanillaPowers;
 import io.github.nicolasgoyon.safehaven.config.SafeHavenConfig;
 import io.github.nicolasgoyon.safehaven.function.ChunkRules;
 import io.github.nicolasgoyon.safehaven.function.LoadedChunks;
@@ -10,6 +11,9 @@ import io.github.nicolasgoyon.safehaven.function.ModFunctions;
 import io.github.nicolasgoyon.safehaven.menu.BeaconMenuFunctions;
 import io.github.nicolasgoyon.safehaven.menu.FunctionButtons;
 import io.github.nicolasgoyon.safehaven.menu.FunctionList;
+import io.github.nicolasgoyon.safehaven.menu.PowerChoice;
+import io.github.nicolasgoyon.safehaven.registry.ModRegistries;
+import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
@@ -137,6 +141,53 @@ public final class FunctionScreenGameTests {
                             "With no power of a mod, the vanilla primary power applies with no payment");
                     helper.assertTrue(
                             menu.ticksPerItem() == SafeHavenConfig.SERVER.ticksPerItem(), "The menu gives the cost");
+                    BeaconTestSupport.removeBeacon(helper);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The path of the beacon screen: the screen keeps the choice in a {@link PowerChoice}, then the button "Done" sends
+     * the button of the power and the vanilla powers of the choice. A beacon with Speed gets "no hostile spawns" with no
+     * payment, and loses Speed.
+     */
+    @GameTest(template = "beacon", timeoutTicks = TIMEOUT, batch = "safehaven_screen_done")
+    public static void screenChoiceAppliesAModPower(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos beacon = BeaconTestSupport.buildBeacon(helper, 1);
+        Player player = playerAt(helper, BeaconTestSupport.BEACON.east(2));
+        BeaconMenu beaconMenu = BeaconTestSupport.openMenu(helper, player);
+        PowerChoice<Holder<MobEffect>, ResourceKey<BeaconFunction>> choice =
+                new PowerChoice<>(key -> Objects.requireNonNull(ModRegistries.FUNCTIONS.get(key)).slot());
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(beaconMenu.getLevels() == 1, "The pyramid level must be 1"))
+                .thenExecute(() -> {
+                    confirm(beaconMenu, MobEffects.MOVEMENT_SPEED, null);
+                    choice.follow(beaconMenu.getPrimaryEffect(), beaconMenu.getSecondaryEffect(), null);
+                    choice.markShown();
+                    choice.choosePower(ModFunctions.NO_HOSTILE_SPAWNS.getKey());
+                    choice.markShown();
+                    choice.readVanilla(choice.primary(), choice.secondary());
+                    helper.assertTrue(
+                            ModFunctions.NO_HOSTILE_SPAWNS.getKey().equals(choice.power()), "The choice keeps the power");
+                    helper.assertTrue(
+                            PowerChoice.canConfirm(
+                                    beaconMenu.getLevels(),
+                                    VanillaPowers.primaryRow(choice.primary()),
+                                    VanillaPowers.secondaryKind(choice.primary(), choice.secondary()),
+                                    choice.powerSlot(),
+                                    1,
+                                    choice.removesPowers(
+                                            beaconMenu.getPrimaryEffect(), beaconMenu.getSecondaryEffect(), null)),
+                            "The button Done is active");
+                    helper.assertFalse(beaconMenu.hasPayment(), "The menu has no payment item");
+                    beaconMenu.clickMenuButton(player, buttonOf(Objects.requireNonNull(choice.power())));
+                    confirm(beaconMenu, choice.primary(), choice.secondary());
+                    helper.assertTrue(
+                            SafeHavenApi.getFunction(level, beacon)
+                                    .equals(Optional.of(ModFunctions.NO_HOSTILE_SPAWNS.getKey())),
+                            "The beacon has the power of the mod");
+                    helper.assertTrue(beaconMenu.getPrimaryEffect() == null, "The beacon has no Speed");
                     BeaconTestSupport.removeBeacon(helper);
                 })
                 .thenSucceed();
