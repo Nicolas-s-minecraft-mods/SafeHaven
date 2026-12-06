@@ -10,7 +10,8 @@ The mod has the API for other mods, the area of a beacon and the command for the
 
 - **Pyramid level**: the number of complete layers of the pyramid under the beacon, from 0 to 4. The game calculates this number.
 - **Beam**: the light beam of the beacon. A block that stops light (for example stone) stops the beam. Glass does not stop the beam.
-- **Function**: a SafeHaven effect of a beacon, for example "no hostile spawns". A function is different from a vanilla power (Speed, Haste, Resistance, Jump Boost, Strength, Regeneration).
+- **Function**: a power of a mod for a beacon, for example "no hostile spawns". The beacon screen shows the functions as powers, next to the vanilla powers (Speed, Haste, Resistance, Jump Boost, Strength, Regeneration). The code and the API use the name "function".
+- **Slot**: a function is a primary power or a secondary power. The mod that registers the function selects its slot.
 - **Area**: the space where the functions and the vanilla powers of a beacon have an effect. A beacon has one area.
 
 ## Functions
@@ -18,14 +19,20 @@ The mod has the API for other mods, the area of a beacon and the command for the
 ### Rules for all functions
 
 - A beacon has one function at a time, or no function.
-- The function of a beacon is an addition to the vanilla powers. The beacon keeps its vanilla powers. The vanilla powers use the area of the beacon (see [Area](#area)).
+- A function has a slot (primary or secondary) and a minimum pyramid level. The functions of SafeHaven are primary powers with the minimum level 1.
+- The selection rule starts from the vanilla rule: a beacon has one primary power, and at the pyramid level 4 one secondary power. The class `PowerSelectionRule` has the rule:
+  - A primary function takes the place of the vanilla primary power. For example, a beacon with "no hostile spawns" has no Speed, Haste, Resistance, Jump Boost or Strength, and no "primary power II". Regeneration stays available as the secondary power at level 4.
+  - A secondary function takes the place of the vanilla secondary power (Regeneration or "primary power II"). It needs the pyramid level 4.
+  - A beacon has one function at a time. The selection of a secondary function removes a primary function, and the reverse.
+  - A function needs its minimum pyramid level.
+- The vanilla powers use the area of the beacon (see [Area](#area)).
 - A beacon is **on** when these conditions are true: the pyramid level is 1 or more, no block stops the beam, and the beacon has fuel or a stock of the consumable.
 - Each other beacon is **off**: it has no beam, no vanilla powers, no function and no dome (see [Cost](#cost)).
 - A beacon that is off is silent. It plays no ambient sound, no activation sound and no deactivation sound.
 - A beacon plays the activation sound when it goes on, for example when a stock of the consumable turns it on. It plays the deactivation sound when it goes off: the pyramid is not complete, a block stops the beam, or the consumable ends.
 - A function is **active** when all these conditions are true:
   1. The beacon has a function.
-  2. The pyramid level is 1 or more.
+  2. The pyramid level is the minimum level of the function or more (level 4 for a secondary function).
   3. No block stops the beam.
   4. The beacon has fuel or a stock of the consumable (see [Cost](#cost)).
 - A beacon with no active function has no effect of SafeHaven.
@@ -177,7 +184,7 @@ Some worlds save the data of the mod with the namespace `beaconhold`. The mod re
 The API is for other mods. [api.md](api.md) gives the dependency and examples. For example, Folkhold Events can protect the blocks near a beacon from storms and earthquakes.
 
 - The API is in the package `io.github.nicolasgoyon.safehaven.api`. Each public class has Javadoc.
-- **Registry**: a NeoForge registry of beacon functions (`safehaven:beacon_function`). Another mod registers its functions with a `DeferredRegister`. A function has an id, a name (a translation key from the id) and an icon.
+- **Registry**: a NeoForge registry of beacon functions (`safehaven:beacon_function`). Another mod registers its functions with a `DeferredRegister`. A function has an id, a name (a translation key from the id), an icon, a slot (primary or secondary) and a minimum pyramid level. The server behaviour of a function is in its mod: the mod uses the queries and the events.
 - **Queries** (on the server thread):
   - the active beacons that cover a position with a given function,
   - "is a position in the area of an active beacon with a given function",
