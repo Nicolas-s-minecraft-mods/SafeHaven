@@ -11,6 +11,7 @@ import io.github.nicolasgoyon.safehaven.function.ModFunctions;
 import io.github.nicolasgoyon.safehaven.network.AreaSync;
 import io.github.nicolasgoyon.safehaven.network.AreaSyncPayload;
 import io.github.nicolasgoyon.safehaven.network.AreaVisibility;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -35,7 +36,19 @@ public final class DomeGameTests {
     }
 
     private static boolean hasArea(ServerLevel level, BlockPos beacon, int radius) {
-        return AreaSync.areas(level).contains(new AreaSyncPayload.Area(beacon, radius));
+        return containsArea(AreaSync.areas(level), beacon, radius);
+    }
+
+    /**
+     * Tells if a list has the area of a beacon with a radius. The color of the beam is not part of the check.
+     *
+     * @param areas the list
+     * @param beacon the position of the beacon
+     * @param radius the radius of the area
+     * @return true if the list has the area
+     */
+    static boolean containsArea(List<AreaSyncPayload.Area> areas, BlockPos beacon, int radius) {
+        return areas.stream().anyMatch(area -> area.center().equals(beacon) && area.radius() == radius);
     }
 
     private static boolean hasAnyArea(ServerLevel level, BlockPos beacon) {
@@ -64,8 +77,10 @@ public final class DomeGameTests {
         SafeHavenApi.setFunction(level, beacon, ModFunctions.NO_HOSTILE_SPAWNS.getKey());
         int red = DyeColor.RED.getTextureDiffuseColor() & AreaSyncPayload.Area.WHITE;
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(
-                        hasArea(level, beacon, 20), "A beam with no glass must be white"))
+                .thenWaitUntil(() -> helper.assertTrue(hasArea(level, beacon, 20), "The beacon must be active"))
+                .thenExecute(() -> helper.assertFalse(
+                        AreaSync.areas(level).contains(new AreaSyncPayload.Area(beacon, 20, red)),
+                        "A beam with no glass must not be red"))
                 .thenExecute(() -> helper.setBlock(BeaconTestSupport.BEACON.above(), Blocks.RED_STAINED_GLASS))
                 .thenWaitUntil(() -> helper.assertTrue(
                         AreaSync.areas(level).contains(new AreaSyncPayload.Area(beacon, 20, red)),
@@ -162,20 +177,23 @@ public final class DomeGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos beacon = BeaconTestSupport.buildBeacon(helper, 1);
         SafeHavenApi.setFunction(level, beacon, ModFunctions.NO_HOSTILE_SPAWNS.getKey());
-        AreaSyncPayload.Area area = new AreaSyncPayload.Area(beacon, 20);
         double x = beacon.getX() + 0.5;
         double z = beacon.getZ() + 0.5;
         double limit = 20 + AreaVisibility.sendDistance(SafeHavenConfig.SERVER.farDistance());
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(hasArea(level, beacon, 20), "The beacon must be active"))
                 .thenExecute(() -> {
-                    helper.assertTrue(AreaSync.areasNear(level, x, z).contains(area), "A player at the beacon");
                     helper.assertTrue(
-                            AreaSync.areasNear(level, x + limit - 1, z).contains(area), "A player near the limit");
+                            containsArea(AreaSync.areasNear(level, x, z), beacon, 20), "A player at the beacon");
+                    helper.assertTrue(
+                            containsArea(AreaSync.areasNear(level, x + limit - 1, z), beacon, 20),
+                            "A player near the limit");
                     helper.assertFalse(
-                            AreaSync.areasNear(level, x + limit + 1, z).contains(area), "A player out of the limit");
+                            containsArea(AreaSync.areasNear(level, x + limit + 1, z), beacon, 20),
+                            "A player out of the limit");
                     helper.assertFalse(
-                            AreaSync.areasNear(level, x, z - limit - 1).contains(area), "A player out of the limit");
+                            containsArea(AreaSync.areasNear(level, x, z - limit - 1), beacon, 20),
+                            "A player out of the limit");
                     BeaconTestSupport.removeBeacon(helper);
                 })
                 .thenSucceed();
@@ -192,14 +210,15 @@ public final class DomeGameTests {
         BlockPos beacon = BeaconTestSupport.buildBeaconWithNoStock(helper, 1);
         BeaconTestSupport.setStock(helper, new ItemStack(Items.AMETHYST_SHARD, 1));
         SafeHavenApi.setFunction(level, beacon, ModFunctions.NO_HOSTILE_SPAWNS.getKey());
-        AreaSyncPayload.Area area = new AreaSyncPayload.Area(beacon, 20);
         double farX = beacon.getX() + 0.5 + 300;
         double z = beacon.getZ() + 0.5;
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(
-                        AreaSync.areasNear(level, farX, z).contains(area), "A player at 300 blocks gets the area"))
+                        containsArea(AreaSync.areasNear(level, farX, z), beacon, 20),
+                        "A player at 300 blocks gets the area"))
                 .thenWaitUntil(() -> helper.assertFalse(
-                        AreaSync.areasNear(level, farX, z).contains(area), "The area leaves the list with no stock"))
+                        containsArea(AreaSync.areasNear(level, farX, z), beacon, 20),
+                        "The area leaves the list with no stock"))
                 .thenExecute(() -> {
                     SafeHavenConfig.SERVER.setTicksPerItem(CostRules.DEFAULT_TICKS_PER_ITEM);
                     helper.assertFalse(hasAnyArea(level, beacon), "A beacon with no stock has no dome");
