@@ -218,6 +218,9 @@ The API is for other mods. [api.md](api.md) gives the dependency and examples. F
 - The client draws the domes from this list, not from the block entities. Thus the cupola of a far beacon shows out of the render distance of the client, when its chunk is not loaded on the client.
 - A beacon with a function keeps its record when its chunk is not loaded on the server. Thus its dome stays in the list. A beacon with no function is in the list only when its chunk is loaded on the server.
 - The client option `dome.farDistance` (default 512 blocks) limits the distance of the cupola on the client. The cupola fades out smoothly in the last 15 % of this distance.
+- The vanilla beam shows only in the render distance of the client. Out of the render distance, the client draws a thin far beam for each cupola that it draws. The far beam starts 1 block above the beacon and is 2048 blocks high, as the vanilla beam.
+- The far beam has the color of the top of the vanilla beam. The server sends this color in the list of areas. When the chunk of the beacon is not loaded, the server sends the last color that it knows, else white.
+- The far beam fades in over the last 24 blocks of the render distance, and fades out as the cupola at the far distance of the client. Its width grows with the distance (0.3 % of the distance, 0.4 blocks at least), so that it keeps about the same width on the screen. A glow 3 times wider is around it. The client option `dome.farBeam` turns it off.
 - Each second, and at the end of a tick in which an area starts or stops, the server calculates the areas near each player. It sends the list to a player only when the list changes.
 - A player also gets the areas when the player joins the server, enters a dimension or respawns.
 - The client option `dome.enabled` turns the dome off.
@@ -254,6 +257,7 @@ A change of the server options applies at once to the active beacons. The server
 | `dome.farDistance` | client | 512 (blocks from the edge) | #85 |
 | `dome.capHeight` | client | 25 (percent of the diameter of the sphere) | #89 |
 | `dome.elevation`, `dome.width` | client | 100, 150 (percent of the radius of the area) | #89 |
+| `dome.farBeam` | client | on | #91 |
 | `warnings.lowStock` | client | on | #30 |
 
 ## Open questions
