@@ -15,7 +15,6 @@ import io.github.nicolasgoyon.safehaven.function.ModFunctions;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -32,15 +31,18 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 
 /**
- * The part of the mod in the vanilla beacon menu: the stock slot of the consumable, the data slots and the function
- * buttons. A mixin adds this part to each beacon menu, on the server and on the client.
+ * The part of the mod in the vanilla beacon menu: the stock slot of the consumable, the data slots and the choice of
+ * the power of a mod. A mixin adds this part to each beacon menu, on the server and on the client.
  *
- * <p>The player selects one function, or no function. The menu shows the function of the beacon, its state and the
- * cost. The player puts the stock of the consumable in the stock slot.
+ * <p>The stock slot takes the place of the vanilla payment slot (index 0), in the consumable row. The player selects
+ * the powers in the screen, then confirms them with the button "Done". The confirmation needs no payment: the stock of
+ * the consumable is the cost.
  *
- * <p>The function buttons of the screen send their id to the server (see {@link FunctionButtons}). The server sets the
- * function of the beacon. The data slots give the function, the state, the fuel, the cost, the loaded chunks and the
- * use of the owner to the client.
+ * <p>Before the confirmation, the screen sends the chosen power of a mod as a menu button (see
+ * {@link FunctionButtons}). The menu keeps this choice. At the confirmation, the server applies the vanilla powers and
+ * the power of the mod together, with the rule of {@link io.github.nicolasgoyon.safehaven.beacon.PowerSelectionRule}.
+ * The data slots give the function, the state, the fuel, the cost, the loaded chunks and the use of the owner to the
+ * client.
  */
 public final class BeaconMenuFunctions {
     /** The data slot of the index of the function in the sorted list, or -1 for no function. */
@@ -93,10 +95,10 @@ public final class BeaconMenuFunctions {
     public static final int DATA_COUNT = 17;
 
     /**
-     * The index of the stock slot in the beacon menu. The vanilla menu has the payment slot (index 0) and the 36 slots
-     * of the inventory of the player (index 1 to 36). The stock slot comes after them.
+     * The index of the stock slot in the beacon menu: the index of the vanilla payment slot. The 36 slots of the
+     * inventory of the player have the index 1 to 36.
      */
-    public static final int STOCK_SLOT = 37;
+    public static final int STOCK_SLOT = 0;
 
     /** The index of the first slot of the inventory of the player in the beacon menu. */
     public static final int INVENTORY_START = 1;
@@ -104,18 +106,19 @@ public final class BeaconMenuFunctions {
     /** The index after the last slot of the inventory of the player in the beacon menu. */
     public static final int INVENTORY_END = 37;
 
-    /** The position of the stock slot in the screen: in the grey area at the right of the inventory. */
-    public static final int STOCK_X = 204;
-
-    public static final int STOCK_Y = 137;
+    /** The value of {@link #pendingButton} when the player chose no power of a mod in this menu. */
+    private static final int NO_CHOICE = -1;
 
     private final ContainerData data;
     private final Slot stockSlot;
     private final ContainerLevelAccess access;
+    private int pendingButton = NO_CHOICE;
 
     private BeaconMenuFunctions(ContainerData data, Container stock, ContainerLevelAccess access) {
         this.data = data;
-        this.stockSlot = new StockSlot(stock, STOCK_X, STOCK_Y);
+        int extraWidth = BeaconPanelLayout.extraWidth(FunctionList.primaryCount());
+        this.stockSlot = new StockSlot(stock, BeaconPanelLayout.slotX(extraWidth), BeaconPanelLayout.SLOT_Y);
+        this.stockSlot.index = STOCK_SLOT;
         this.access = access;
     }
 
@@ -354,24 +357,44 @@ public final class BeaconMenuFunctions {
     }
 
     /**
-     * Applies a click on a function button. The vanilla beacon menu has no other button that uses this method.
+     * Keeps the choice of the power of a mod until the confirmation. The vanilla beacon menu has no other button that
+     * uses this method.
      *
      * @param buttonId the id of the button (see {@link FunctionButtons})
      * @return true if the id is a valid button
      */
     public boolean clickButton(int buttonId) {
-        List<ResourceKey<BeaconFunction>> functions = FunctionList.sorted();
-        if (!FunctionButtons.isSelection(buttonId, functions.size())) {
+        if (!FunctionButtons.isSelection(buttonId, FunctionList.sorted().size())) {
             return false;
         }
-        @Nullable ResourceKey<BeaconFunction> function =
-                buttonId == FunctionButtons.NONE ? null : functions.get(FunctionButtons.functionOf(buttonId));
-        access.execute((level, pos) -> {
-            if (level instanceof ServerLevel serverLevel) {
-                BeaconTracker.setFunction(serverLevel, pos, function);
-            }
-        });
+        pendingButton = buttonId;
         return true;
+    }
+
+    /**
+     * Gives the power of a mod for the confirmation: the choice of the player in this menu, else the power of the
+     * beacon.
+     *
+     * @param current the power of the beacon
+     * @return the power, or an empty value for no power of a mod
+     */
+    public Optional<ResourceKey<BeaconFunction>> chosenPower(Optional<ResourceKey<BeaconFunction>> current) {
+        if (pendingButton == NO_CHOICE) {
+            return current;
+        }
+        if (pendingButton == FunctionButtons.NONE) {
+            return Optional.empty();
+        }
+        return Optional.of(FunctionList.sorted().get(FunctionButtons.functionOf(pendingButton)));
+    }
+
+    /**
+     * Gives the access to the beacon of the menu.
+     *
+     * @return the access. On the client, the access has no position.
+     */
+    public ContainerLevelAccess access() {
+        return access;
     }
 
     /**
