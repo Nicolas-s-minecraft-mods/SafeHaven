@@ -168,17 +168,18 @@ public final class PowerChoice<E, P> {
     }
 
     /**
-     * Tells if the choice is not the same as the powers of the beacon.
+     * Tells if the choice removes all the powers of the beacon: the choice has no power, and the beacon has one power or
+     * more.
      *
      * @param beaconPrimary the vanilla primary power of the beacon, or {@code null}
      * @param beaconSecondary the vanilla secondary power of the beacon, or {@code null}
      * @param beaconPower the power of a mod of the beacon, or {@code null}
-     * @return true if the confirmation changes the beacon
+     * @return true if the confirmation removes the powers of the beacon
      */
-    public boolean differsFrom(@Nullable E beaconPrimary, @Nullable E beaconSecondary, @Nullable P beaconPower) {
-        return !Objects.equals(primary, beaconPrimary)
-                || !Objects.equals(secondary, beaconSecondary)
-                || !Objects.equals(power, beaconPower);
+    public boolean removesPowers(@Nullable E beaconPrimary, @Nullable E beaconSecondary, @Nullable P beaconPower) {
+        boolean choiceEmpty = primary == null && secondary == null && power == null;
+        boolean beaconEmpty = beaconPrimary == null && beaconSecondary == null && beaconPower == null;
+        return choiceEmpty && !beaconEmpty;
     }
 
     /**
@@ -190,7 +191,7 @@ public final class PowerChoice<E, P> {
      * @param secondaryKind the kind of the chosen vanilla secondary power
      * @param modSlot the slot of the chosen power of a mod, or {@code null}
      * @param modMinPyramidLevel the minimum pyramid level of the chosen power of a mod
-     * @param changed true if the choice is not the same as the powers of the beacon
+     * @param removesPowers true if the choice has no power and the beacon has one power or more
      * @return true if the player can confirm the choice
      */
     public static boolean canConfirm(
@@ -199,12 +200,12 @@ public final class PowerChoice<E, P> {
             Secondary secondaryKind,
             @Nullable PowerSlot modSlot,
             int modMinPyramidLevel,
-            boolean changed) {
+            boolean removesPowers) {
         if (pyramidLevel <= 0) {
             return false;
         }
         Selection kept = PowerSelectionRule.resolve(
                 pyramidLevel, primaryRow, secondaryKind, modSlot, modMinPyramidLevel);
-        return kept.primary() || kept.secondary() || kept.modPower() || changed;
+        return kept.primary() || kept.secondary() || kept.modPower() || removesPowers;
     }
 }

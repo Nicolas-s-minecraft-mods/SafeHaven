@@ -96,7 +96,7 @@ class PowerChoiceTest {
                     kind,
                     choice.powerSlot(),
                     1,
-                    choice.differsFrom(beaconPrimary, beaconSecondary, beaconPower));
+                    choice.removesPowers(beaconPrimary, beaconSecondary, beaconPower));
         }
     }
 

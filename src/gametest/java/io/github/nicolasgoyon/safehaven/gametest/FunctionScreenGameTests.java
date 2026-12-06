@@ -177,7 +177,7 @@ public final class FunctionScreenGameTests {
                                     VanillaPowers.secondaryKind(choice.primary(), choice.secondary()),
                                     choice.powerSlot(),
                                     1,
-                                    choice.differsFrom(
+                                    choice.removesPowers(
                                             beaconMenu.getPrimaryEffect(), beaconMenu.getSecondaryEffect(), null)),
                             "The button Done is active");
                     helper.assertFalse(beaconMenu.hasPayment(), "The menu has no payment item");

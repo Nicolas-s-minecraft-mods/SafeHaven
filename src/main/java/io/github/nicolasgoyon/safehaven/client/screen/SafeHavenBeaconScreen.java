@@ -257,7 +257,7 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
                 VanillaPowers.secondaryKind(choice.primary(), choice.secondary()),
                 power == null ? null : power.slot(),
                 power == null ? 1 : power.minPyramidLevel(),
-                choice.differsFrom(menu.getPrimaryEffect(), menu.getSecondaryEffect(), currentPower()));
+                choice.removesPowers(menu.getPrimaryEffect(), menu.getSecondaryEffect(), currentPower()));
     }
 
     /** Sends the choice to the server: first the power of a mod, then the vanilla powers. The server checks the rule. */
