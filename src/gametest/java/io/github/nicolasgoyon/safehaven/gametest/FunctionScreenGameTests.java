@@ -11,11 +11,15 @@ import io.github.nicolasgoyon.safehaven.menu.BeaconMenuFunctions;
 import io.github.nicolasgoyon.safehaven.menu.FunctionButtons;
 import io.github.nicolasgoyon.safehaven.menu.FunctionList;
 import java.util.Optional;
+import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.BeaconMenu;
 import net.minecraft.world.item.ItemStack;
@@ -26,8 +30,8 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
- * In-game tests of the part of the mod in the vanilla beacon menu: the selection of one function, the state and the
- * cost.
+ * In-game tests of the part of the mod in the vanilla beacon menu: the selection of one power of a mod with the
+ * confirmation, the rule of the slots, the state and the cost.
  */
 @GameTestHolder(SafeHaven.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -39,6 +43,11 @@ public final class FunctionScreenGameTests {
 
     private static int buttonOf(ResourceKey<BeaconFunction> function) {
         return FunctionButtons.buttonOf(FunctionList.sorted().indexOf(function));
+    }
+
+    /** Confirms the choice, as the button "Done" of the screen. The menu has no payment item. */
+    private static void confirm(BeaconMenu menu, @Nullable Holder<MobEffect> primary, @Nullable Holder<MobEffect> secondary) {
+        menu.updateEffects(Optional.ofNullable(primary), Optional.ofNullable(secondary));
     }
 
     private static Player playerAt(GameTestHelper helper, BlockPos relative) {
@@ -80,9 +89,12 @@ public final class FunctionScreenGameTests {
                 .thenSucceed();
     }
 
-    /** A click on a function selects it. A new selection replaces the function. The button "none" removes it. */
+    /**
+     * A click on a power keeps the choice until the confirmation. The confirmation needs no payment. A new selection
+     * replaces the power. The button "none" removes it.
+     */
     @GameTest(template = "beacon", batch = "safehaven_screen_select")
-    public static void clickSelectsOneFunction(GameTestHelper helper) {
+    public static void clickAndConfirmSelectOnePower(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos beacon = BeaconTestSupport.buildBeacon(helper, 1);
         Player player = playerAt(helper, BeaconTestSupport.BEACON.east(2));
@@ -91,25 +103,96 @@ public final class FunctionScreenGameTests {
         helper.assertTrue(menu.functionIndex() == -1, "No function at the start");
 
         helper.assertTrue(beaconMenu.clickMenuButton(player, buttonOf(ModFunctions.NO_HOSTILE_SPAWNS.getKey())), "Click");
+        helper.assertTrue(SafeHavenApi.getFunction(level, beacon).isEmpty(), "The click alone changes nothing");
+        helper.assertFalse(beaconMenu.hasPayment(), "The menu has no payment item");
+        confirm(beaconMenu, null, null);
         helper.assertTrue(
                 SafeHavenApi.getFunction(level, beacon).equals(Optional.of(ModFunctions.NO_HOSTILE_SPAWNS.getKey())),
-                "The click selects the function");
+                "The confirmation with no ingot selects the power");
         helper.assertTrue(
                 menu.functionIndex() == FunctionList.sorted().indexOf(ModFunctions.NO_HOSTILE_SPAWNS.getKey()),
-                "The menu shows the function");
+                "The menu shows the power");
 
         beaconMenu.clickMenuButton(player, buttonOf(ModFunctions.LOADED_CHUNKS.getKey()));
+        confirm(beaconMenu, null, null);
         helper.assertTrue(
                 SafeHavenApi.getFunction(level, beacon).equals(Optional.of(ModFunctions.LOADED_CHUNKS.getKey())),
-                "A new selection replaces the function");
+                "A new selection replaces the power");
 
         beaconMenu.clickMenuButton(player, FunctionButtons.NONE);
-        helper.assertTrue(SafeHavenApi.getFunction(level, beacon).isEmpty(), "The button none removes the function");
-        helper.assertTrue(menu.functionIndex() == -1, "The menu shows no function");
+        confirm(beaconMenu, MobEffects.MOVEMENT_SPEED, null);
+        helper.assertTrue(SafeHavenApi.getFunction(level, beacon).isEmpty(), "The button none removes the power");
+        helper.assertTrue(menu.functionIndex() == -1, "The menu shows no power");
+        helper.assertTrue(
+                MobEffects.MOVEMENT_SPEED.equals(beaconMenu.getPrimaryEffect()),
+                "With no power of a mod, the vanilla primary power applies with no payment");
         helper.assertTrue(
                 menu.ticksPerItem() == SafeHavenConfig.SERVER.ticksPerItem(), "The menu gives the cost");
         BeaconTestSupport.removeBeacon(helper);
         helper.succeed();
+    }
+
+    /** A primary power of a mod takes the place of the vanilla primary power: no Speed with "no hostile spawns". */
+    @GameTest(template = "beacon", batch = "safehaven_screen_primary")
+    public static void primaryPowerOfAModReplacesTheVanillaPrimaryPower(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos beacon = BeaconTestSupport.buildBeacon(helper, 1);
+        Player player = playerAt(helper, BeaconTestSupport.BEACON.east(2));
+        BeaconMenu beaconMenu = BeaconTestSupport.openMenu(helper, player);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(beaconMenu.getLevels() == 1, "The pyramid level must be 1"))
+                .thenExecute(() -> {
+                    confirm(beaconMenu, MobEffects.MOVEMENT_SPEED, null);
+                    helper.assertTrue(
+                            MobEffects.MOVEMENT_SPEED.equals(beaconMenu.getPrimaryEffect()), "Speed is the primary");
+                    beaconMenu.clickMenuButton(player, buttonOf(ModFunctions.NO_HOSTILE_SPAWNS.getKey()));
+                    confirm(beaconMenu, MobEffects.MOVEMENT_SPEED, null);
+                    helper.assertTrue(
+                            SafeHavenApi.getFunction(level, beacon)
+                                    .equals(Optional.of(ModFunctions.NO_HOSTILE_SPAWNS.getKey())),
+                            "The power of the mod is the primary power");
+                    helper.assertTrue(beaconMenu.getPrimaryEffect() == null, "The beacon has no Speed");
+                    confirm(beaconMenu, MobEffects.DAMAGE_BOOST, null);
+                    helper.assertTrue(
+                            beaconMenu.getPrimaryEffect() == null, "Strength needs the level 3: the server refuses it");
+                    BeaconTestSupport.removeBeacon(helper);
+                })
+                .thenSucceed();
+    }
+
+    /** A secondary power of a mod needs the level 4. It takes the place of the vanilla secondary power. */
+    @GameTest(template = "beacon", timeoutTicks = TIMEOUT, batch = "safehaven_screen_secondary")
+    public static void secondaryPowerOfAModNeedsLevelFour(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos beacon = BeaconTestSupport.buildBeacon(helper, 1);
+        Player player = playerAt(helper, BeaconTestSupport.BEACON.east(2));
+        BeaconMenu beaconMenu = BeaconTestSupport.openMenu(helper, player);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(beaconMenu.getLevels() == 1, "The pyramid level must be 1"))
+                .thenExecute(() -> {
+                    beaconMenu.clickMenuButton(player, buttonOf(TestFunctions.SECONDARY));
+                    confirm(beaconMenu, MobEffects.MOVEMENT_SPEED, null);
+                    helper.assertTrue(
+                            SafeHavenApi.getFunction(level, beacon).isEmpty(), "Level 1: the server refuses it");
+                    helper.assertTrue(
+                            MobEffects.MOVEMENT_SPEED.equals(beaconMenu.getPrimaryEffect()), "Speed stays");
+                    for (int layer = 2; layer <= 4; layer++) {
+                        BeaconTestSupport.addLayer(helper, layer);
+                    }
+                })
+                .thenWaitUntil(() -> helper.assertTrue(beaconMenu.getLevels() == 4, "The pyramid level must be 4"))
+                .thenExecute(() -> {
+                    beaconMenu.clickMenuButton(player, buttonOf(TestFunctions.SECONDARY));
+                    confirm(beaconMenu, MobEffects.MOVEMENT_SPEED, MobEffects.REGENERATION);
+                    helper.assertTrue(
+                            SafeHavenApi.getFunction(level, beacon).equals(Optional.of(TestFunctions.SECONDARY)),
+                            "Level 4: the secondary power of the mod applies");
+                    helper.assertTrue(
+                            MobEffects.MOVEMENT_SPEED.equals(beaconMenu.getPrimaryEffect()), "Speed stays primary");
+                    helper.assertTrue(beaconMenu.getSecondaryEffect() == null, "No Regeneration");
+                    BeaconTestSupport.removeBeacon(helper);
+                })
+                .thenSucceed();
     }
 
     /** A button that is not in the list changes nothing. */
@@ -142,6 +225,7 @@ public final class FunctionScreenGameTests {
         BeaconMenu beaconMenu = BeaconTestSupport.openMenu(helper, player);
         BeaconMenuFunctions menu = BeaconMenuFunctions.of(beaconMenu);
         beaconMenu.clickMenuButton(player, buttonOf(TestFunctions.TEST));
+        confirm(beaconMenu, null, null);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(menu.isActive(), "The function must be active"))
                 .thenExecute(() -> helper.setBlock(BeaconTestSupport.BEACON.above(), Blocks.STONE))
@@ -166,8 +250,8 @@ public final class FunctionScreenGameTests {
     }
 
     /**
-     * The beacon menu has the vanilla slots at their vanilla indexes, then the stock slot. The menu of the client has
-     * the same slots and data slots as the menu of the server, so the game can synchronize them.
+     * The beacon menu has the stock slot in place of the payment slot, then the inventory at its vanilla indexes. The
+     * menu of the client has the same slots and data slots as the menu of the server, so the game can synchronize them.
      */
     @GameTest(template = "beacon", batch = "safehaven_screen_slots")
     public static void beaconMenuHasTheStockSlot(GameTestHelper helper) {
@@ -176,12 +260,16 @@ public final class FunctionScreenGameTests {
         Player player = playerAt(helper, BeaconTestSupport.BEACON.east(2));
         BeaconMenu server = BeaconTestSupport.openMenu(helper, player);
         BeaconMenu client = new BeaconMenu(1, player.getInventory());
-        helper.assertTrue(server.slots.size() == BeaconMenuFunctions.STOCK_SLOT + 1, "38 slots on the server");
+        helper.assertTrue(server.slots.size() == BeaconMenuFunctions.INVENTORY_END, "37 slots on the server");
         helper.assertTrue(client.slots.size() == server.slots.size(), "The client has the same slots");
         helper.assertTrue(
                 server.getSlot(BeaconMenuFunctions.STOCK_SLOT) == BeaconMenuFunctions.of(server).stockSlot(),
-                "The last slot is the stock slot");
-        helper.assertTrue(server.getSlot(0).mayPlace(new ItemStack(Items.IRON_INGOT)), "Slot 0 is the payment slot");
+                "The slot 0 is the stock slot");
+        helper.assertFalse(server.getSlot(0).mayPlace(new ItemStack(Items.IRON_INGOT)), "Slot 0 takes no ingot");
+        helper.assertTrue(server.getSlot(0).mayPlace(new ItemStack(Items.AMETHYST_SHARD)), "Slot 0 takes the stock");
+        helper.assertTrue(
+                client.getSlot(0).x == server.getSlot(0).x && client.getSlot(0).y == server.getSlot(0).y,
+                "The stock slot has the same position on the client");
         helper.assertTrue(
                 server.getSlot(BeaconMenuFunctions.INVENTORY_START).container == player.getInventory()
                         && server.getSlot(BeaconMenuFunctions.INVENTORY_END - 1).container == player.getInventory(),

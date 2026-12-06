@@ -261,7 +261,7 @@ public final class CostGameTests {
         BeaconMenu menu = BeaconTestSupport.openMenu(helper, player);
         BeaconMenuFunctions functions = BeaconMenuFunctions.of(menu);
         Slot stock = menu.getSlot(BeaconMenuFunctions.STOCK_SLOT);
-        helper.assertTrue(stock == functions.stockSlot(), "The stock slot comes after the vanilla slots");
+        helper.assertTrue(stock == functions.stockSlot(), "The stock slot is the slot 0, in place of the payment slot");
         helper.assertTrue(stock.mayPlace(new ItemStack(Items.QUARTZ)), "Quartz is valid");
         helper.assertFalse(stock.mayPlace(new ItemStack(Items.DIRT)), "Dirt is not valid");
 
@@ -289,8 +289,8 @@ public final class CostGameTests {
     }
 
     /**
-     * A payment item goes into the vanilla payment slot, not into the stock slot. A consumable that the full stock
-     * slot cannot take follows the vanilla rule.
+     * A payment item does not go into the stock slot: the menu has no payment slot, and the vanilla rule moves the item
+     * to the inventory. A consumable that the full stock slot cannot take follows the vanilla rule.
      */
     @GameTest(template = "beacon", batch = "safehaven_cost_slot_vanilla")
     public static void shiftClickKeepsTheVanillaRules(GameTestHelper helper) {
@@ -302,8 +302,12 @@ public final class CostGameTests {
 
         player.getInventory().setItem(0, new ItemStack(Items.IRON_INGOT, 3));
         menu.quickMoveStack(player, 28);
-        helper.assertTrue(menu.hasPayment(), "The iron ingot goes into the payment slot");
+        helper.assertFalse(menu.hasPayment(), "The menu has no payment slot");
         helper.assertTrue(stockCount(helper) == 0, "The iron ingot does not go into the stock");
+        helper.assertTrue(
+                player.getInventory().getItem(9).is(Items.IRON_INGOT),
+                "The vanilla rule moves the iron ingot to the inventory");
+        player.getInventory().clearContent();
 
         BeaconTestSupport.setStock(helper, new ItemStack(Items.QUARTZ, CostRules.STACK_SIZE));
         player.getInventory().setItem(1, new ItemStack(Items.AMETHYST_SHARD, 5));
