@@ -128,7 +128,7 @@ boolean done = SafeHavenApi.setFunction(serverLevel, beaconPos, shield);
 SafeHavenApi.setFunction(serverLevel, beaconPos, null); // removes the function
 ```
 
-`setFunction` needs a beacon in a loaded chunk. It returns false if there is no beacon at the position.
+`setFunction` needs a beacon in a loaded chunk. It returns false if there is no beacon at the position. The function takes the place of the vanilla powers of its slot, as in the beacon screen. A primary function removes the vanilla primary power and the "primary power II". A secondary function removes the vanilla secondary power.
 
 ## Events
 

@@ -87,6 +87,27 @@ public final class PowerSelectionRule {
     }
 
     /**
+     * Gives the vanilla powers that stay with a power of a mod, with no check of the pyramid level. A primary power of a
+     * mod removes the vanilla primary power and the "primary power II". A secondary power of a mod removes the vanilla
+     * secondary power. The commands and the API use this rule. {@link #resolve} uses it too.
+     *
+     * @param primary true if the beacon has a vanilla primary power
+     * @param secondary the vanilla secondary power of the beacon
+     * @param modSlot the slot of the power of a mod, or {@code null} for no power of a mod
+     * @return the parts that the beacon keeps. {@link Selection#modPower()} is true when there is a power of a mod
+     */
+    public static Selection replace(boolean primary, Secondary secondary, @Nullable PowerSlot modSlot) {
+        boolean primaryKept = primary && modSlot != PowerSlot.PRIMARY;
+        boolean secondaryKept = modSlot != PowerSlot.SECONDARY
+                && switch (secondary) {
+                    case NONE -> false;
+                    case UPGRADE -> primaryKept;
+                    case OTHER -> true;
+                };
+        return new Selection(primaryKept, secondaryKept, modSlot != null);
+    }
+
+    /**
      * Gives the selection that a beacon keeps when a player confirms a choice of powers.
      *
      * @param pyramidLevel the pyramid level of the beacon
@@ -103,15 +124,10 @@ public final class PowerSelectionRule {
             @Nullable PowerSlot modSlot,
             int modMinPyramidLevel) {
         boolean modPower = modSlot != null && isAvailable(modSlot, modMinPyramidLevel, pyramidLevel);
-        boolean primary = isPrimaryAvailable(primaryRow, pyramidLevel)
-                && !(modPower && modSlot == PowerSlot.PRIMARY);
-        boolean secondaryKept = pyramidLevel >= SECONDARY_LEVEL
-                && !(modPower && modSlot == PowerSlot.SECONDARY)
-                && switch (secondary) {
-                    case NONE -> false;
-                    case UPGRADE -> primary;
-                    case OTHER -> true;
-                };
-        return new Selection(primary, secondaryKept, modPower);
+        Selection kept = replace(
+                isPrimaryAvailable(primaryRow, pyramidLevel),
+                pyramidLevel >= SECONDARY_LEVEL ? secondary : Secondary.NONE,
+                modPower ? modSlot : null);
+        return new Selection(kept.primary(), kept.secondary(), modPower);
     }
 }

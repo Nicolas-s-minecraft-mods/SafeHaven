@@ -109,10 +109,11 @@ The mod has the API for other mods, the area of a beacon and the command for the
 
 ## Selection of the function
 
-- An operator sets the function of a beacon with a command:
-  - `/safehaven function set <position> <function>` sets the function.
-  - `/safehaven function clear <position>` removes the function.
-  - `/safehaven function get <position>` shows the function and its state.
+- An operator sets the function of a beacon with a command. `/safehaven function` is an alias of `/safehaven power`.
+  - `/safehaven power set <position> <function>` sets the function. The command uses the selection rule of the screen (see [Rules for all functions](#rules-for-all-functions)). A primary function removes the vanilla primary power and the "primary power II". A secondary function removes the vanilla secondary power. The command does not check the pyramid level: the function is not active under its level.
+  - `/safehaven power clear <position>` removes the function.
+  - `/safehaven power get <position>` shows the function and its state.
+  - The API (`SafeHavenApi.setFunction`) uses the same rule.
 - The player selects the function in the beacon screen:
   - The beacon screen is the vanilla beacon screen. The functions show as power buttons in the vanilla sections, after the vanilla powers. The primary functions are in "Primary Power". The secondary functions are in "Secondary Power".
   - "Primary Power" is wider than in vanilla. The primary functions are in columns of 3 buttons, on the rows of the vanilla primary powers, sorted by id. The section has 3 columns at most (9 functions). "Secondary Power" shows up to 4 secondary functions on a row under the vanilla secondary powers.
