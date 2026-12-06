@@ -3,8 +3,9 @@ package io.github.nicolasgoyon.safehaven.menu;
 /**
  * The layout of the beacon screen of the mod. This class uses no class of the game. The menu and the screen use it.
  *
- * <p>The panel is the vanilla beacon panel, wider by {@link #extraWidth(int)} columns. The section "Primary Power"
- * gets the extra columns. It shows the vanilla primary powers, then the primary powers of the mods in columns of 3
+ * <p>The panel is the vanilla beacon panel, wider by {@link #extraWidth(int)} columns and by
+ * {@link #SECONDARY_EXTRA} columns. The section "Primary Power" gets the extra columns. The section "Secondary Power"
+ * gets {@link #SECONDARY_EXTRA} columns, so that a long title has a margin at each side. It shows the vanilla primary powers, then the primary powers of the mods in columns of 3
  * buttons, on the rows of the vanilla powers. The section "Secondary Power" shows the secondary powers of the mods on
  * a row under the vanilla secondary powers.
  *
@@ -15,7 +16,10 @@ package io.github.nicolasgoyon.safehaven.menu;
  * <p>The screen draws the panel from the vanilla texture {@code textures/gui/container/beacon.png}. The upper part
  * (the dark sections and the consumable row) splits at the column {@link #UPPER_SPLIT}. The lower part (the inventory)
  * splits at the column {@link #LOWER_SPLIT}, at the right of the inventory. At each split, the screen stretches one
- * column of the texture to the extra width. Thus the slots of the inventory keep their vanilla positions.
+ * column of the texture to the extra width. The upper part also splits at the columns {@link #SECONDARY_LEFT_SPLIT}
+ * and {@link #SECONDARY_RIGHT_SPLIT} in "Secondary Power". Each of these splits gets half of {@link #SECONDARY_EXTRA}.
+ * Thus the vanilla buttons stay at the center of "Secondary Power", and the slots of the inventory keep their vanilla
+ * positions.
  *
  * <p>All the positions are in pixels, from the top left corner of the panel.
  */
@@ -34,6 +38,24 @@ public final class BeaconPanelLayout {
 
     /** The column of the texture where the upper part splits: in the dark area of "Primary Power". */
     public static final int UPPER_SPLIT = 112;
+
+    /** The columns that the section "Secondary Power" has more than in vanilla. */
+    public static final int SECONDARY_EXTRA = 8;
+
+    /** The column of the texture where the upper part splits at the left of the vanilla secondary buttons. */
+    public static final int SECONDARY_LEFT_SPLIT = 120;
+
+    /** The column of the texture where the upper part splits at the right of the vanilla secondary buttons. */
+    public static final int SECONDARY_RIGHT_SPLIT = 212;
+
+    /** The left edge of the dark area of "Secondary Power" in the vanilla texture, after the divider. */
+    public static final int VANILLA_SECONDARY_LEFT = 117;
+
+    /** The first column after the dark area of "Secondary Power" in the vanilla texture. */
+    public static final int VANILLA_SECONDARY_RIGHT = 220;
+
+    /** The smallest space between a title and the edge of its dark section. */
+    public static final int TITLE_MARGIN = 4;
 
     /** The column of the texture where the lower part splits: at the right of the inventory. */
     public static final int LOWER_SPLIT = 205;
@@ -188,7 +210,7 @@ public final class BeaconPanelLayout {
      * @return the width
      */
     public static int width(int primaryPowers) {
-        return VANILLA_WIDTH + extraWidth(primaryPowers);
+        return VANILLA_WIDTH + extraWidth(primaryPowers) + SECONDARY_EXTRA;
     }
 
     /**
@@ -222,7 +244,7 @@ public final class BeaconPanelLayout {
     public static int secondaryX(int index, int count, int extraWidth) {
         int shown = Math.min(count, MAX_SECONDARY_POWERS);
         int total = shown * BUTTON_STEP_X - (BUTTON_STEP_X - BUTTON_SIZE);
-        return VANILLA_SECONDARY_CENTER + extraWidth - total / 2 + index * BUTTON_STEP_X;
+        return shiftedX(VANILLA_SECONDARY_CENTER, extraWidth) - total / 2 + index * BUTTON_STEP_X;
     }
 
     /**
@@ -236,6 +258,57 @@ public final class BeaconPanelLayout {
     }
 
     /**
+     * Gives the horizontal center of the label "Secondary Power".
+     *
+     * @param extraWidth the extra width of the panel
+     * @return the vanilla center, moved as the vanilla buttons of the section
+     */
+    public static int secondaryLabelX(int extraWidth) {
+        return shiftedX(VANILLA_SECONDARY_LABEL_X, extraWidth);
+    }
+
+    /**
+     * Gives the first column after the dark area of "Primary Power".
+     *
+     * @param extraWidth the extra width of the panel
+     * @return the right edge
+     */
+    public static int primaryRight(int extraWidth) {
+        return VANILLA_PRIMARY_RIGHT + extraWidth;
+    }
+
+    /**
+     * Gives the left edge of the dark area of "Secondary Power".
+     *
+     * @param extraWidth the extra width of the panel
+     * @return the left edge
+     */
+    public static int secondaryLeft(int extraWidth) {
+        return shiftedX(VANILLA_SECONDARY_LEFT, extraWidth);
+    }
+
+    /**
+     * Gives the first column after the dark area of "Secondary Power".
+     *
+     * @param extraWidth the extra width of the panel
+     * @return the right edge
+     */
+    public static int secondaryRight(int extraWidth) {
+        return shiftedX(VANILLA_SECONDARY_RIGHT, extraWidth);
+    }
+
+    /**
+     * Gives the width that a title can use in a dark section, with {@link #TITLE_MARGIN} at each side.
+     *
+     * @param left the left edge of the section
+     * @param right the first column after the section
+     * @return the width for the title
+     */
+    public static int titleRoom(int left, int right) {
+        return right - left - 2 * TITLE_MARGIN;
+    }
+
+    /**
      * Gives the position of the stock slot. The slot is at the vanilla position of the payment slot, moved by the
      * extra width.
      *
@@ -243,7 +316,7 @@ public final class BeaconPanelLayout {
      * @return the horizontal position of the slot, without its frame
      */
     public static int slotX(int extraWidth) {
-        return VANILLA_SLOT_X + extraWidth;
+        return shiftedX(VANILLA_SLOT_X, extraWidth);
     }
 
     /**
@@ -267,15 +340,23 @@ public final class BeaconPanelLayout {
     }
 
     /**
-     * Gives the new position of a vanilla element. The elements at the right of the split of the upper part move by
-     * the extra width.
+     * Gives the new position of a vanilla element. The elements at the right of {@link #UPPER_SPLIT} move by the
+     * extra width. The elements at the right of {@link #SECONDARY_LEFT_SPLIT} also move by half of
+     * {@link #SECONDARY_EXTRA}, and the elements at the right of {@link #SECONDARY_RIGHT_SPLIT} by all of it.
      *
      * @param vanillaX the vanilla horizontal position
      * @param extraWidth the extra width of the panel
      * @return the position in the panel of the mod
      */
     public static int shiftedX(int vanillaX, int extraWidth) {
-        return vanillaX >= UPPER_SPLIT ? vanillaX + extraWidth : vanillaX;
+        if (vanillaX >= SECONDARY_RIGHT_SPLIT) {
+            return vanillaX + extraWidth + SECONDARY_EXTRA;
+        } else if (vanillaX >= SECONDARY_LEFT_SPLIT) {
+            return vanillaX + extraWidth + SECONDARY_EXTRA / 2;
+        } else if (vanillaX >= UPPER_SPLIT) {
+            return vanillaX + extraWidth;
+        }
+        return vanillaX;
     }
 
     /**
