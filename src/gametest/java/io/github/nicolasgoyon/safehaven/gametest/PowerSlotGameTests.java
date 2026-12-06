@@ -3,8 +3,11 @@ package io.github.nicolasgoyon.safehaven.gametest;
 import io.github.nicolasgoyon.safehaven.SafeHaven;
 import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import io.github.nicolasgoyon.safehaven.function.ModFunctions;
+import io.github.nicolasgoyon.safehaven.mixin.BeaconBlockEntityAccessor;
 import io.github.nicolasgoyon.safehaven.registry.ModRegistries;
 import java.util.List;
+import java.util.Optional;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTest;
@@ -77,6 +80,69 @@ public final class PowerSlotGameTests {
                     BeaconTestSupport.removeBeacon(helper);
                 })
                 .thenSucceed();
+    }
+
+    private static void setPowers(ServerLevel level, BeaconBlockEntity entity, String primary, String secondary) {
+        HolderLookup.Provider registries = level.registryAccess();
+        CompoundTag tag = entity.saveWithoutMetadata(registries);
+        tag.putString("primary_effect", primary);
+        tag.putString("secondary_effect", secondary);
+        entity.loadWithComponents(tag, registries);
+    }
+
+    private static void runCommand(ServerLevel level, String command) {
+        CommandSourceStack source = level.getServer().createCommandSourceStack().withLevel(level).withSuppressedOutput();
+        level.getServer().getCommands().performPrefixedCommand(source, command);
+    }
+
+    private static String position(BlockPos pos) {
+        return pos.getX() + " " + pos.getY() + " " + pos.getZ();
+    }
+
+    /**
+     * The command uses the selection rule of the beacon screen. A primary power of a mod removes Speed and Speed II. It
+     * keeps Regeneration. A secondary power of a mod removes Regeneration and keeps Speed. The alias "function" gives
+     * the same result.
+     */
+    @GameTest(template = "beacon", timeoutTicks = TIMEOUT, batch = "safehaven_power_command")
+    public static void commandFollowsTheSelectionRule(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos beacon = BeaconTestSupport.buildBeacon(helper, 4);
+        BeaconBlockEntity entity = BeaconTestSupport.beaconEntity(helper);
+        BeaconBlockEntityAccessor vanilla = (BeaconBlockEntityAccessor) entity;
+
+        setPowers(level, entity, "minecraft:speed", "minecraft:speed");
+        runCommand(level, "safehaven power set " + position(beacon) + " safehaven:no_hostile_spawns");
+        helper.assertTrue(
+                SafeHavenApi.getFunction(level, beacon).equals(Optional.of(ModFunctions.NO_HOSTILE_SPAWNS.getKey())),
+                "The command sets the power of the mod");
+        helper.assertTrue(vanilla.safehaven$getPrimaryPower() == null, "No Speed with a primary power of a mod");
+        helper.assertTrue(vanilla.safehaven$getSecondaryPower() == null, "No Speed II with a primary power of a mod");
+
+        setPowers(level, entity, "minecraft:speed", "minecraft:regeneration");
+        runCommand(level, "safehaven function set " + position(beacon) + " safehaven:loaded_chunks");
+        helper.assertTrue(
+                SafeHavenApi.getFunction(level, beacon).equals(Optional.of(ModFunctions.LOADED_CHUNKS.getKey())),
+                "The alias function sets the power of the mod");
+        helper.assertTrue(vanilla.safehaven$getPrimaryPower() == null, "The alias removes Speed");
+        helper.assertTrue(
+                MobEffects.REGENERATION.equals(vanilla.safehaven$getSecondaryPower()), "Regeneration stays");
+
+        setPowers(level, entity, "minecraft:speed", "minecraft:regeneration");
+        runCommand(level, "safehaven power set " + position(beacon) + " " + TestFunctions.SECONDARY.location());
+        helper.assertTrue(
+                MobEffects.MOVEMENT_SPEED.equals(vanilla.safehaven$getPrimaryPower()),
+                "A secondary power of a mod keeps Speed");
+        helper.assertTrue(
+                vanilla.safehaven$getSecondaryPower() == null, "A secondary power of a mod removes Regeneration");
+
+        runCommand(level, "safehaven power clear " + position(beacon));
+        helper.assertTrue(SafeHavenApi.getFunction(level, beacon).isEmpty(), "The command removes the power");
+        helper.assertTrue(
+                MobEffects.MOVEMENT_SPEED.equals(vanilla.safehaven$getPrimaryPower()),
+                "The removal keeps the vanilla powers");
+        BeaconTestSupport.removeBeacon(helper);
+        helper.succeed();
     }
 
     /** A beacon of a world of the version 0.27.0 keeps its function as its power. */
