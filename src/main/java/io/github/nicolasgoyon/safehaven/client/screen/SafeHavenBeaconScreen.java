@@ -3,6 +3,7 @@ package io.github.nicolasgoyon.safehaven.client.screen;
 import io.github.nicolasgoyon.safehaven.api.BeaconFunction;
 import io.github.nicolasgoyon.safehaven.api.PowerSlot;
 import io.github.nicolasgoyon.safehaven.beacon.PowerSelectionRule;
+import io.github.nicolasgoyon.safehaven.beacon.VanillaPowers;
 import io.github.nicolasgoyon.safehaven.cost.CostRules;
 import io.github.nicolasgoyon.safehaven.cost.FuelRules;
 import io.github.nicolasgoyon.safehaven.cost.ModTags;
@@ -10,6 +11,7 @@ import io.github.nicolasgoyon.safehaven.menu.BeaconMenuFunctions;
 import io.github.nicolasgoyon.safehaven.menu.BeaconPanelLayout;
 import io.github.nicolasgoyon.safehaven.menu.FunctionButtons;
 import io.github.nicolasgoyon.safehaven.menu.FunctionList;
+import io.github.nicolasgoyon.safehaven.menu.PowerChoice;
 import io.github.nicolasgoyon.safehaven.mixin.BeaconScreenAccessor;
 import io.github.nicolasgoyon.safehaven.registry.ModRegistries;
 import java.util.ArrayList;
@@ -78,17 +80,9 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
     @Nullable
     private BeaconStyleButton confirmButton;
 
-    /** True after the first choice of the player. Before it, the choice follows the beacon. */
-    private boolean chosen;
-
-    @Nullable
-    private Holder<MobEffect> chosenPrimary;
-
-    @Nullable
-    private Holder<MobEffect> chosenSecondary;
-
-    @Nullable
-    private ResourceKey<BeaconFunction> chosenPower;
+    /** The choice of the player. Before the first choice, it follows the beacon. */
+    private final PowerChoice<Holder<MobEffect>, ResourceKey<BeaconFunction>> choice =
+            new PowerChoice<>(SafeHavenBeaconScreen::powerSlot);
 
     public SafeHavenBeaconScreen(BeaconMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -184,42 +178,20 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
 
     /** Before the first choice of the player, the choice follows the powers of the beacon. */
     private void followTheBeacon() {
-        if (!chosen) {
-            chosenPrimary = menu.getPrimaryEffect();
-            chosenSecondary = menu.getSecondaryEffect();
-            chosenPower = currentPower();
-        }
+        choice.follow(menu.getPrimaryEffect(), menu.getSecondaryEffect(), currentPower());
     }
 
     /** Gives the choice to the vanilla parts of the screen, so that the vanilla buttons show it. */
     private void writeVanillaChoice() {
         followTheBeacon();
-        vanilla().safehaven$setPrimary(chosenPrimary);
-        vanilla().safehaven$setSecondary(chosenSecondary);
+        vanilla().safehaven$setPrimary(choice.primary());
+        vanilla().safehaven$setSecondary(choice.secondary());
+        choice.markShown();
     }
 
     /** Reads a click on a vanilla power button. A vanilla power removes the power of a mod of the same slot. */
-    private void readVanillaChoice(@Nullable Holder<MobEffect> primaryBefore, @Nullable Holder<MobEffect> secondaryBefore) {
-        Holder<MobEffect> primary = vanilla().safehaven$getPrimary();
-        Holder<MobEffect> secondary = vanilla().safehaven$getSecondary();
-        if (!Objects.equals(primary, primaryBefore)) {
-            chosen = true;
-            if (Objects.equals(chosenSecondary, chosenPrimary)) {
-                // The secondary power "primary II" follows the primary power.
-                chosenSecondary = null;
-            }
-            chosenPrimary = primary;
-            if (powerSlot(chosenPower) == PowerSlot.PRIMARY) {
-                chosenPower = null;
-            }
-        }
-        if (!Objects.equals(secondary, secondaryBefore)) {
-            chosen = true;
-            chosenSecondary = secondary;
-            if (powerSlot(chosenPower) == PowerSlot.SECONDARY) {
-                chosenPower = null;
-            }
-        }
+    private void readVanillaChoice() {
+        choice.readVanilla(vanilla().safehaven$getPrimary(), vanilla().safehaven$getSecondary());
         writeVanillaChoice();
         updatePowerButtons();
     }
@@ -232,16 +204,7 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
 
     private void choosePower(ResourceKey<BeaconFunction> key) {
         followTheBeacon();
-        chosen = true;
-        chosenPower = key;
-        if (powerSlot(key) == PowerSlot.PRIMARY) {
-            if (Objects.equals(chosenSecondary, chosenPrimary)) {
-                chosenSecondary = null;
-            }
-            chosenPrimary = null;
-        } else {
-            chosenSecondary = null;
-        }
+        choice.choosePower(key);
         writeVanillaChoice();
         updatePowerButtons();
     }
@@ -249,20 +212,16 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         writeVanillaChoice();
-        Holder<MobEffect> primary = vanilla().safehaven$getPrimary();
-        Holder<MobEffect> secondary = vanilla().safehaven$getSecondary();
         boolean result = super.mouseClicked(mouseX, mouseY, button);
-        readVanillaChoice(primary, secondary);
+        readVanillaChoice();
         return result;
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         writeVanillaChoice();
-        Holder<MobEffect> primary = vanilla().safehaven$getPrimary();
-        Holder<MobEffect> secondary = vanilla().safehaven$getSecondary();
         boolean result = super.keyPressed(keyCode, scanCode, modifiers);
-        readVanillaChoice(primary, secondary);
+        readVanillaChoice();
         return result;
     }
 
@@ -281,12 +240,24 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
             BeaconStyleButton button = powerButtons.get(i);
             button.active = power != null
                     && PowerSelectionRule.isAvailable(power.slot(), power.minPyramidLevel(), levels);
-            button.setSelected(key.equals(chosenPower));
+            button.setSelected(key.equals(choice.power()));
         }
         if (confirmButton != null) {
-            confirmButton.active = levels > 0
-                    && (chosenPrimary != null || chosenSecondary != null || chosenPower != null);
+            confirmButton.active = canConfirm(levels);
         }
+    }
+
+    /** Applies the rule of {@link PowerChoice#canConfirm} to the choice of the player. */
+    private boolean canConfirm(int levels) {
+        ResourceKey<BeaconFunction> key = choice.power();
+        BeaconFunction power = key == null ? null : ModRegistries.FUNCTIONS.get(key);
+        return PowerChoice.canConfirm(
+                levels,
+                VanillaPowers.primaryRow(choice.primary()),
+                VanillaPowers.secondaryKind(choice.primary(), choice.secondary()),
+                power == null ? null : power.slot(),
+                power == null ? 1 : power.minPyramidLevel(),
+                choice.differsFrom(menu.getPrimaryEffect(), menu.getSecondaryEffect(), currentPower()));
     }
 
     /** Sends the choice to the server: first the power of a mod, then the vanilla powers. The server checks the rule. */
@@ -295,13 +266,14 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
             return;
         }
         followTheBeacon();
-        int button = chosenPower == null
+        ResourceKey<BeaconFunction> power = choice.power();
+        int button = power == null
                 ? FunctionButtons.NONE
-                : FunctionButtons.buttonOf(FunctionList.sorted().indexOf(chosenPower));
+                : FunctionButtons.buttonOf(FunctionList.sorted().indexOf(power));
         minecraft.gameMode.handleInventoryButtonClick(menu.containerId, button);
         Objects.requireNonNull(minecraft.getConnection())
                 .send(new ServerboundSetBeaconPacket(
-                        Optional.ofNullable(chosenPrimary), Optional.ofNullable(chosenSecondary)));
+                        Optional.ofNullable(choice.primary()), Optional.ofNullable(choice.secondary())));
         minecraft.player.closeContainer();
     }
 
