@@ -369,6 +369,12 @@ public final class SafeHavenConfig {
         /** The height of the cap of the far dome, in percent of the diameter of its sphere. */
         private final ModConfigSpec.IntValue capHeight;
 
+        /** The height of the rim of the far dome above the beacon, in percent of the radius of the area. */
+        private final ModConfigSpec.IntValue elevation;
+
+        /** The radius of the rim of the far dome, in percent of the radius of the area. */
+        private final ModConfigSpec.IntValue width;
+
         /** True if the client warns the player when the stock of a beacon is low. */
         private final ModConfigSpec.BooleanValue lowStockWarning;
 
@@ -413,13 +419,19 @@ public final class SafeHavenConfig {
                     .translation(key("clientFarDistance"))
                     .defineInRange(
                             "farDistance", AreaVisibility.DEFAULT_FAR_DISTANCE, 0, AreaVisibility.MAX_FAR_DISTANCE);
-            capHeight = builder.comment("The height of the far dome, in percent of the diameter of its sphere. The "
-                            + "base of the dome is the circle of the area. 50 gives a hemisphere. A smaller value "
-                            + "gives a flatter cupola.")
+            capHeight = builder.comment("The height of the far dome, in percent of the diameter of its sphere. 50 "
+                            + "gives a half sphere. A smaller value gives a flatter cupola.")
                     .translation(key("capHeight"))
                     .defineInRange(
                             "capHeight", DomeShell.DEFAULT_CAP_HEIGHT, DomeShell.MIN_CAP_HEIGHT,
                             DomeShell.MAX_CAP_HEIGHT);
+            elevation = builder.comment("The height of the rim of the far dome above the beacon, in percent of the "
+                            + "radius of the area. The height is 48 blocks at least.")
+                    .translation(key("elevation"))
+                    .defineInRange("elevation", DomeShell.DEFAULT_ELEVATION, 0, DomeShell.MAX_ELEVATION);
+            width = builder.comment("The radius of the rim of the far dome, in percent of the radius of the area.")
+                    .translation(key("width"))
+                    .defineInRange("width", DomeShell.DEFAULT_WIDTH, DomeShell.MIN_WIDTH, DomeShell.MAX_WIDTH);
             builder.pop();
 
             builder.comment("The warnings of the beacons.").translation(key("warnings")).push("warnings");
@@ -518,6 +530,24 @@ public final class SafeHavenConfig {
          */
         public int capHeight() {
             return capHeight.getAsInt();
+        }
+
+        /**
+         * Gives the height of the rim of the far dome above the beacon.
+         *
+         * @return the value of the client option {@code dome.elevation}, in percent of the radius of the area
+         */
+        public int elevation() {
+            return elevation.getAsInt();
+        }
+
+        /**
+         * Gives the radius of the rim of the far dome.
+         *
+         * @return the value of the client option {@code dome.width}, in percent of the radius of the area
+         */
+        public int width() {
+            return width.getAsInt();
         }
 
         /**

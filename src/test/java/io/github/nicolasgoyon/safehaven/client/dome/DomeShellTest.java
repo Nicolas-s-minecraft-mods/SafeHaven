@@ -55,11 +55,23 @@ class DomeShellTest {
     }
 
     @Test
-    void theBottomBandOfTheCapFadesIn() {
-        assertEquals(0.0, DomeShell.baseFade(0.0), EPSILON, "No base line");
-        assertEquals(1.0, DomeShell.baseFade(0.2), EPSILON);
+    void theBandNearTheRimOfTheCapFadesIn() {
+        assertEquals(0.0, DomeShell.baseFade(0.0), EPSILON, "No line at the rim");
+        assertEquals(1.0, DomeShell.baseFade(0.35), EPSILON);
         assertEquals(1.0, DomeShell.baseFade(1.0), EPSILON);
-        assertTrue(DomeShell.baseFade(0.05) < DomeShell.baseFade(0.15));
+        assertTrue(DomeShell.baseFade(0.05) < DomeShell.baseFade(0.25));
+    }
+
+    @Test
+    void theCapFloatsAboveTheAreaAndIsWiderThanTheArea() {
+        assertEquals(75.0, DomeShell.elevation(75, DomeShell.DEFAULT_ELEVATION), EPSILON);
+        assertEquals(112.5, DomeShell.elevation(75, 150), EPSILON);
+        assertEquals(48.0, DomeShell.elevation(20, DomeShell.DEFAULT_ELEVATION), EPSILON, "A small area");
+        assertEquals(48.0, DomeShell.elevation(75, 0), EPSILON, "The minimum height");
+        assertEquals(225.0, DomeShell.elevation(75, 1000), EPSILON, "The maximum is 300 %");
+        assertEquals(112.5, DomeShell.rimRadius(75, DomeShell.DEFAULT_WIDTH), EPSILON);
+        assertEquals(37.5, DomeShell.rimRadius(75, 10), EPSILON, "The minimum is 50 %");
+        assertEquals(225.0, DomeShell.rimRadius(75, 900), EPSILON, "The maximum is 300 %");
     }
 
     @Test

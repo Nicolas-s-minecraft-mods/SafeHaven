@@ -166,10 +166,11 @@ public final class DomeRenderer {
     }
 
     /**
-     * Adds the far dome of one area: a cap with a bright rim. The opacity of each vertex comes from its rim light and
-     * from the fade of the bottom band. Out of the terrain distance, the client moves the dome to the edge of the
-     * terrain and makes it smaller by the same factor (see {@link DomeShell#groundScale(double, double)}). Thus the base
-     * of the dome stands on the last terrain that the player sees.
+     * Adds the far dome of one area: a cap that floats above the area, with a bright arc. The opacity of each vertex
+     * comes from its rim light and from the fade of the band near the rim. Out of the terrain distance, the client
+     * moves the dome toward the camera to the edge of the terrain, and makes it smaller by the same factor (see
+     * {@link DomeShell#groundScale(double, double)}). Thus the dome keeps its angular width and stays above the last
+     * terrain that the player sees.
      */
     private static void addShell(
             BufferBuilder buffer,
@@ -183,18 +184,20 @@ public final class DomeRenderer {
             Style style) {
         double centerX = area.center().getX() + 0.5;
         double centerZ = area.center().getZ() + 0.5;
-        double baseRadius = DomeGeometry.edgeRadius(area.radius());
+        double areaRadius = DomeGeometry.edgeRadius(area.radius());
         double toCenter = DomeGeometry.horizontalDistance(camera.x, camera.z, centerX, centerZ);
-        double fade = DomeShell.fade(toCenter - baseRadius, style.fadeStart(), style.fadeEnd(), style.farDistance());
+        double fade = DomeShell.fade(toCenter - areaRadius, style.fadeStart(), style.fadeEnd(), style.farDistance());
         double ground = DomeShell.groundScale(toCenter, terrainDistance);
         double baseX = camera.x + (centerX - camera.x) * ground;
         double baseZ = camera.z + (centerZ - camera.z) * ground;
         double beaconY = area.center().getY();
-        double baseY = ground < 1.0 ? DomeShell.baseY(beaconY, edgeGroundY(level, baseX, baseZ, beaconY), ground) : beaconY;
-        double sphere = DomeShell.sphereRadius(baseRadius, cap.heightPercent()) * ground;
-        double sphereY = baseY - sphere * cap.baseY();
-        double horizontal = toCenter * ground + baseRadius * ground;
-        double vertical = Math.abs(baseY - camera.y) + sphere;
+        double groundY = ground < 1.0 ? DomeShell.baseY(beaconY, edgeGroundY(level, baseX, baseZ, beaconY), ground) : beaconY;
+        double rimRadius = DomeShell.rimRadius(areaRadius, style.width());
+        double rimY = groundY + DomeShell.elevation(areaRadius, style.elevation()) * ground;
+        double sphere = DomeShell.sphereRadius(rimRadius, cap.heightPercent()) * ground;
+        double sphereY = rimY - sphere * cap.baseY();
+        double horizontal = toCenter * ground + rimRadius * ground;
+        double vertical = Math.abs(rimY - camera.y) + sphere;
         double scale = DomeShell.farScale(Math.sqrt(horizontal * horizontal + vertical * vertical), farPlane);
         float red = DomeColors.red(style.veilRgb());
         float green = DomeColors.green(style.veilRgb());
@@ -272,6 +275,8 @@ public final class DomeRenderer {
      * @param fadeEnd the distance from the edge where the far dome has its full light
      * @param farDistance the maximum distance from the edge where the client shows the far dome
      * @param capHeight the height of the cap of the far dome, in percent of the diameter of its sphere
+     * @param elevation the height of the rim of the far dome above the beacon, in percent of the radius of the area
+     * @param width the radius of the rim of the far dome, in percent of the radius of the area
      */
     private record Style(
             int veilRgb,
@@ -283,7 +288,9 @@ public final class DomeRenderer {
             int fadeStart,
             int fadeEnd,
             int farDistance,
-            int capHeight) {
+            int capHeight,
+            int elevation,
+            int width) {
         static Style fromOptions() {
             SafeHavenConfig.Client options = SafeHavenConfig.CLIENT;
             return new Style(
@@ -296,7 +303,9 @@ public final class DomeRenderer {
                     options.fadeStart(),
                     options.fadeEnd(),
                     options.farDistance(),
-                    options.capHeight());
+                    options.capHeight(),
+                    options.elevation(),
+                    options.width());
         }
     }
 

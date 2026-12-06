@@ -3,13 +3,14 @@ package io.github.nicolasgoyon.safehaven.client.dome;
 /**
  * The rules of the far dome: the visual of an area from far. This class uses no class of the game.
  *
- * <p>The far dome is a cupola: a spherical cap. The base circle of the cap is the circle of the area at the level of
- * the beacon. The height of the cap is a fraction of the diameter of its sphere (the client option
- * {@code dome.capHeight}). Thus the centre of the sphere is below the ground. The surface is almost transparent. The
- * rim is bright: a vertex gets more light when the view direction is almost parallel to the surface. Thus from far,
- * the player sees a thin arc of light above the area. The bottom band of the cap fades out, so that the cap has no
- * visible base line. Near the edge and inside the area, the dome has no light, and the vertical veil and the ring show
- * the edge (see {@link DomeGeometry}).
+ * <p>The far dome is a cupola: a shallow spherical cap that floats in the sky above the area, like a lid. Its centre
+ * is on the vertical axis of the beacon. Its rim circle is above the beacon (client option {@code dome.elevation}),
+ * and is wider than the area (client option {@code dome.width}). The height of the cap is a fraction of the diameter
+ * of its sphere (client option {@code dome.capHeight}). The cap is an open surface. The surface is almost transparent.
+ * The arc is bright: a vertex gets more light when the view direction is almost parallel to the surface. Thus from
+ * far, the player sees a thin arc of light high above the area. The band of the cap near its rim fades out, so that
+ * the ends of the arc dissolve in the sky. Near the edge and inside the area, the dome has no light, and the vertical
+ * veil and the ring show the edge (see {@link DomeGeometry}).
  *
  * <p>The mesh is a fixed list of quads on a cap of a sphere of radius 1. The client scales and moves it for each dome.
  */
@@ -44,8 +45,26 @@ public final class DomeShell {
     /** The maximum height of the cap, in percent of the diameter of its sphere. 50 gives a hemisphere. */
     public static final int MAX_CAP_HEIGHT = 50;
 
-    /** The fraction of the height of the cap, from its base, where the cap fades in. */
-    static final double BASE_FADE_FRACTION = 0.2;
+    /** The fraction of the height of the cap, from its rim, where the cap fades in. */
+    static final double BASE_FADE_FRACTION = 0.35;
+
+    /** The default height of the rim of the cap above the beacon, in percent of the radius of the area. */
+    public static final int DEFAULT_ELEVATION = 100;
+
+    /** The maximum height of the rim of the cap above the beacon, in percent of the radius of the area. */
+    public static final int MAX_ELEVATION = 300;
+
+    /** The minimum height of the rim of the cap above the beacon, in blocks. */
+    public static final double MIN_ELEVATION_BLOCKS = 48.0;
+
+    /** The default radius of the rim of the cap, in percent of the radius of the area. */
+    public static final int DEFAULT_WIDTH = 150;
+
+    /** The minimum radius of the rim of the cap, in percent of the radius of the area. */
+    public static final int MIN_WIDTH = 50;
+
+    /** The maximum radius of the rim of the cap, in percent of the radius of the area. */
+    public static final int MAX_WIDTH = 300;
 
     /** The default horizontal distance in blocks from the edge of the area where the dome starts to fade in. */
     public static final int DEFAULT_FADE_START = 24;
@@ -115,10 +134,33 @@ public final class DomeShell {
     }
 
     /**
-     * Gives the fade of the bottom band of the cap. The fade is smooth.
+     * Gives the height of the rim of the cap above the beacon.
      *
-     * @param heightFraction the height of the vertex above the base, as a fraction of the height of the cap
-     * @return 0 at the base, 1 at {@link #BASE_FADE_FRACTION} of the height and higher
+     * @param areaRadius the radius of the area
+     * @param elevationPercent the height in percent of the radius of the area
+     * @return the height in blocks, {@link #MIN_ELEVATION_BLOCKS} at least
+     */
+    public static double elevation(double areaRadius, int elevationPercent) {
+        double percent = Math.max(0, Math.min(MAX_ELEVATION, elevationPercent));
+        return Math.max(MIN_ELEVATION_BLOCKS, areaRadius * percent / 100.0);
+    }
+
+    /**
+     * Gives the radius of the rim of the cap.
+     *
+     * @param areaRadius the radius of the area
+     * @param widthPercent the radius in percent of the radius of the area
+     * @return the radius in blocks
+     */
+    public static double rimRadius(double areaRadius, int widthPercent) {
+        return areaRadius * Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, widthPercent)) / 100.0;
+    }
+
+    /**
+     * Gives the fade of the band of the cap near its rim. The fade is smooth.
+     *
+     * @param heightFraction the height of the vertex above the rim, as a fraction of the height of the cap
+     * @return 0 at the rim, 1 at {@link #BASE_FADE_FRACTION} of the height and higher
      */
     public static double baseFade(double heightFraction) {
         return fade(heightFraction, 0.0, BASE_FADE_FRACTION);
@@ -138,7 +180,7 @@ public final class DomeShell {
     /**
      * Gives the factor that moves a dome out of the terrain distance to the edge of the terrain. The client moves the
      * base centre of the dome toward the camera by this factor, and makes the dome smaller by the same factor. Thus the
-     * dome keeps its angular width, and its base can stand on the last terrain that the player sees.
+     * dome keeps its angular width, and its height above the last terrain that the player sees.
      *
      * @param toCenter the horizontal distance from the camera to the centre of the dome
      * @param terrainDistance the distance from {@link #terrainDistance(double)}
@@ -152,7 +194,7 @@ public final class DomeShell {
     }
 
     /**
-     * Gives the height of the base of a dome that the client moves with {@link #groundScale(double, double)}.
+     * Gives the height of the ground under a dome that the client moves with {@link #groundScale(double, double)}.
      *
      * @param beaconY the height of the beacon
      * @param edgeGroundY the height of the ground at the terrain distance, in the direction of the dome
