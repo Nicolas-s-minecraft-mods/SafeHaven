@@ -101,35 +101,45 @@ public final class FunctionScreenGameTests {
         BeaconMenu beaconMenu = BeaconTestSupport.openMenu(helper, player);
         BeaconMenuFunctions menu = BeaconMenuFunctions.of(beaconMenu);
         helper.assertTrue(menu.functionIndex() == -1, "No function at the start");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(beaconMenu.getLevels() == 1, "The pyramid level must be 1"))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            beaconMenu.clickMenuButton(player, buttonOf(ModFunctions.NO_HOSTILE_SPAWNS.getKey())),
+                            "Click");
+                    helper.assertTrue(
+                            SafeHavenApi.getFunction(level, beacon).isEmpty(), "The click alone changes nothing");
+                    helper.assertFalse(beaconMenu.hasPayment(), "The menu has no payment item");
+                    confirm(beaconMenu, null, null);
+                    helper.assertTrue(
+                            SafeHavenApi.getFunction(level, beacon)
+                                    .equals(Optional.of(ModFunctions.NO_HOSTILE_SPAWNS.getKey())),
+                            "The confirmation with no ingot selects the power");
+                    helper.assertTrue(
+                            menu.functionIndex()
+                                    == FunctionList.sorted().indexOf(ModFunctions.NO_HOSTILE_SPAWNS.getKey()),
+                            "The menu shows the power");
 
-        helper.assertTrue(beaconMenu.clickMenuButton(player, buttonOf(ModFunctions.NO_HOSTILE_SPAWNS.getKey())), "Click");
-        helper.assertTrue(SafeHavenApi.getFunction(level, beacon).isEmpty(), "The click alone changes nothing");
-        helper.assertFalse(beaconMenu.hasPayment(), "The menu has no payment item");
-        confirm(beaconMenu, null, null);
-        helper.assertTrue(
-                SafeHavenApi.getFunction(level, beacon).equals(Optional.of(ModFunctions.NO_HOSTILE_SPAWNS.getKey())),
-                "The confirmation with no ingot selects the power");
-        helper.assertTrue(
-                menu.functionIndex() == FunctionList.sorted().indexOf(ModFunctions.NO_HOSTILE_SPAWNS.getKey()),
-                "The menu shows the power");
+                    beaconMenu.clickMenuButton(player, buttonOf(ModFunctions.LOADED_CHUNKS.getKey()));
+                    confirm(beaconMenu, null, null);
+                    helper.assertTrue(
+                            SafeHavenApi.getFunction(level, beacon)
+                                    .equals(Optional.of(ModFunctions.LOADED_CHUNKS.getKey())),
+                            "A new selection replaces the power");
 
-        beaconMenu.clickMenuButton(player, buttonOf(ModFunctions.LOADED_CHUNKS.getKey()));
-        confirm(beaconMenu, null, null);
-        helper.assertTrue(
-                SafeHavenApi.getFunction(level, beacon).equals(Optional.of(ModFunctions.LOADED_CHUNKS.getKey())),
-                "A new selection replaces the power");
-
-        beaconMenu.clickMenuButton(player, FunctionButtons.NONE);
-        confirm(beaconMenu, MobEffects.MOVEMENT_SPEED, null);
-        helper.assertTrue(SafeHavenApi.getFunction(level, beacon).isEmpty(), "The button none removes the power");
-        helper.assertTrue(menu.functionIndex() == -1, "The menu shows no power");
-        helper.assertTrue(
-                MobEffects.MOVEMENT_SPEED.equals(beaconMenu.getPrimaryEffect()),
-                "With no power of a mod, the vanilla primary power applies with no payment");
-        helper.assertTrue(
-                menu.ticksPerItem() == SafeHavenConfig.SERVER.ticksPerItem(), "The menu gives the cost");
-        BeaconTestSupport.removeBeacon(helper);
-        helper.succeed();
+                    beaconMenu.clickMenuButton(player, FunctionButtons.NONE);
+                    confirm(beaconMenu, MobEffects.MOVEMENT_SPEED, null);
+                    helper.assertTrue(
+                            SafeHavenApi.getFunction(level, beacon).isEmpty(), "The button none removes the power");
+                    helper.assertTrue(menu.functionIndex() == -1, "The menu shows no power");
+                    helper.assertTrue(
+                            MobEffects.MOVEMENT_SPEED.equals(beaconMenu.getPrimaryEffect()),
+                            "With no power of a mod, the vanilla primary power applies with no payment");
+                    helper.assertTrue(
+                            menu.ticksPerItem() == SafeHavenConfig.SERVER.ticksPerItem(), "The menu gives the cost");
+                    BeaconTestSupport.removeBeacon(helper);
+                })
+                .thenSucceed();
     }
 
     /** A primary power of a mod takes the place of the vanilla primary power: no Speed with "no hostile spawns". */
@@ -224,9 +234,12 @@ public final class FunctionScreenGameTests {
         Player player = playerAt(helper, BeaconTestSupport.BEACON.east(2));
         BeaconMenu beaconMenu = BeaconTestSupport.openMenu(helper, player);
         BeaconMenuFunctions menu = BeaconMenuFunctions.of(beaconMenu);
-        beaconMenu.clickMenuButton(player, buttonOf(TestFunctions.TEST));
-        confirm(beaconMenu, null, null);
         helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(beaconMenu.getLevels() == 1, "The pyramid level must be 1"))
+                .thenExecute(() -> {
+                    beaconMenu.clickMenuButton(player, buttonOf(TestFunctions.TEST));
+                    confirm(beaconMenu, null, null);
+                })
                 .thenWaitUntil(() -> helper.assertTrue(menu.isActive(), "The function must be active"))
                 .thenExecute(() -> helper.setBlock(BeaconTestSupport.BEACON.above(), Blocks.STONE))
                 .thenWaitUntil(() -> helper.assertFalse(menu.isActive(), "A blocked beam: not active"))
