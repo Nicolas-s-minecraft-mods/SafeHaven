@@ -61,4 +61,40 @@ class PowerSelectionRuleTest {
                 PowerSelectionRule.resolve(2, 0, Secondary.NONE, PowerSlot.PRIMARY, 3),
                 "Under its level, the power of the mod is refused and the vanilla power stays");
     }
+
+    @Test
+    void replaceRemovesTheVanillaPowersOfTheSlotWithNoLevelCheck() {
+        assertEquals(new Selection(false, false, true),
+                PowerSelectionRule.replace(true, Secondary.UPGRADE, PowerSlot.PRIMARY),
+                "A primary power of a mod removes Speed and Speed II");
+        assertEquals(new Selection(false, true, true),
+                PowerSelectionRule.replace(true, Secondary.OTHER, PowerSlot.PRIMARY),
+                "Regeneration stays");
+        assertEquals(new Selection(true, false, true),
+                PowerSelectionRule.replace(true, Secondary.OTHER, PowerSlot.SECONDARY),
+                "A secondary power of a mod removes Regeneration");
+        assertEquals(new Selection(true, true, false),
+                PowerSelectionRule.replace(true, Secondary.UPGRADE, null),
+                "No power of a mod: the vanilla powers stay");
+        assertEquals(new Selection(false, false, false), PowerSelectionRule.replace(false, Secondary.UPGRADE, null),
+                "No upgrade with no primary power");
+    }
+
+    @Test
+    void resolveUsesTheRuleOfReplace() {
+        for (int level = 0; level <= 4; level++) {
+            for (int row = NO_PRIMARY; row <= 2; row++) {
+                for (Secondary secondary : Secondary.values()) {
+                    for (PowerSlot slot : new PowerSlot[] {null, PowerSlot.PRIMARY, PowerSlot.SECONDARY}) {
+                        Selection resolved = PowerSelectionRule.resolve(level, row, secondary, slot, 1);
+                        Selection replaced = PowerSelectionRule.replace(
+                                PowerSelectionRule.isPrimaryAvailable(row, level),
+                                level >= PowerSelectionRule.SECONDARY_LEVEL ? secondary : Secondary.NONE,
+                                resolved.modPower() ? slot : null);
+                        assertEquals(replaced, resolved, "level " + level + ", row " + row + ", " + secondary);
+                    }
+                }
+            }
+        }
+    }
 }

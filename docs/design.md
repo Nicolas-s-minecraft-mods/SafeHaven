@@ -109,16 +109,20 @@ The mod has the API for other mods, the area of a beacon and the command for the
 
 ## Selection of the function
 
-- An operator sets the function of a beacon with a command:
-  - `/safehaven function set <position> <function>` sets the function.
-  - `/safehaven function clear <position>` removes the function.
-  - `/safehaven function get <position>` shows the function and its state.
+- An operator sets the function of a beacon with a command. `/safehaven function` is an alias of `/safehaven power`.
+  - `/safehaven power set <position> <function>` sets the function. The command uses the selection rule of the screen (see [Rules for all functions](#rules-for-all-functions)). A primary function removes the vanilla primary power and the "primary power II". A secondary function removes the vanilla secondary power. The command does not check the pyramid level: the function is not active under its level.
+  - `/safehaven power clear <position>` removes the function.
+  - `/safehaven power get <position>` shows the function and its state.
+  - The API (`SafeHavenApi.setFunction`) uses the same rule.
 - The player selects the function in the beacon screen:
   - The beacon screen is the vanilla beacon screen. The functions show as power buttons in the vanilla sections, after the vanilla powers. The primary functions are in "Primary Power". The secondary functions are in "Secondary Power".
   - "Primary Power" is wider than in vanilla. The primary functions are in columns of 3 buttons, on the rows of the vanilla primary powers, sorted by id. The section has 3 columns at most (9 functions). "Secondary Power" shows up to 4 secondary functions on a row under the vanilla secondary powers.
-  - The panel is the vanilla panel (230 x 219 pixels) with 40 more columns. More than 6 primary functions need more columns (295 pixels for 9). It fits in 320 x 240 scaled pixels, the smallest GUI area of the game. Thus it fits at each GUI scale, also in a window of 854 x 480 pixels. Unit tests check the layout for 0 to 12 functions (`BeaconPanelLayout`).
+  - The panel is the vanilla panel (230 x 219 pixels) with 48 more columns: 40 for "Primary Power" and 8 for "Secondary Power". More than 6 primary functions need more columns (303 pixels for 9). It fits in 320 x 240 scaled pixels, the smallest GUI area of the game. Thus it fits at each GUI scale, also in a window of 854 x 480 pixels. Unit tests check the layout for 0 to 12 functions (`BeaconPanelLayout`).
+  - Each section title has 4 pixels or more between the title and the edge of its section, also for "Pouvoir secondaire" in French. A title that is too wide for its section ends with "...".
+  - The texts of the mod use the number format of the game language: "10.1 days" in English and "10,1 jours" in French.
   - The tooltip of a function button gives its name and its pyramid level. Under this level, the button is not active, as a vanilla power button.
   - The player selects the powers, then clicks "Done". "Done" needs no payment: the stock of the consumable is the cost. The server applies the vanilla powers and the function together. It uses the selection rule (see [Rules for all functions](#rules-for-all-functions)). The server refuses a power under its pyramid level.
+  - "Done" is active when the beacon has a pyramid and the selection rule keeps one power or more of the choice. It is also active when the choice removes the powers of the beacon. Thus a power of a mod alone, primary or secondary, enables "Done". The class `PowerChoice` has this rule and the choice of the screen. Unit tests check each case.
   - The row of the vanilla payment items is the consumable row. It shows the icons of the first 3 consumables of the tag `safehaven:beacon_consumables`. Their tooltip gives all the consumables. The stock slot is in place of the payment slot.
   - Three lines in the consumable row show the stock in game days, the cost of one item and the state. The state is active, not active, no function, or off with no stock. With "loaded chunks", the state line also gives the chunks that the beacon loads and the chunks of its area. Their tooltips give the full sentences, the chunks of the server and the chunks of the owner.
   - The screen shows the stock line in red when the stock is low or empty. It shows the state line in red when the beacon is off or the function is not active. It also uses red when a limit gives the beacon fewer chunks than its area.

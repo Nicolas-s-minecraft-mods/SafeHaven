@@ -2,6 +2,7 @@ package io.github.nicolasgoyon.safehaven.cost;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
 class CostRulesTest {
@@ -53,5 +54,25 @@ class CostRulesTest {
         assertEquals(0, CostRules.comparatorSignal(-3, 64));
         assertEquals(0, CostRules.comparatorSignal(5, 0));
         assertEquals(15, CostRules.comparatorSignal(16, 16));
+    }
+
+    @Test
+    void frenchDaysHaveADecimalComma() {
+        Locale french = CostRules.localeOf("fr_fr");
+        assertEquals("10,1", CostRules.days(242_400L, french));
+        assertEquals("0,4", CostRules.days(9_600L, french));
+        assertEquals("2,5", CostRules.days(60_000L, french));
+        assertEquals("10", CostRules.stackDays(CostRules.DEFAULT_TICKS_PER_ITEM, french));
+        assertEquals("1000", CostRules.days(24_000_000L, french), "No group separator");
+        assertEquals("0", CostRules.days(-100L, french));
+    }
+
+    @Test
+    void englishDaysHaveADecimalPoint() {
+        Locale english = CostRules.localeOf("en_us");
+        assertEquals("10.1", CostRules.days(242_400L, english));
+        assertEquals("0.4", CostRules.days(9_600L, english));
+        assertEquals("1000", CostRules.days(24_000_000L, english), "No group separator");
+        assertEquals("10", CostRules.stackDays(CostRules.DEFAULT_TICKS_PER_ITEM, english));
     }
 }

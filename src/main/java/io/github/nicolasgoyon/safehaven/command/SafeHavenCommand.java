@@ -2,6 +2,7 @@ package io.github.nicolasgoyon.safehaven.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
@@ -31,7 +32,9 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * The commands of the operators. {@code /safehaven function} gets, sets and removes the function of a beacon.
+ * The commands of the operators. {@code /safehaven power} gets, sets and removes the power of a mod of a beacon.
+ * {@code /safehaven function} is an alias. The command uses the rule of the beacon screen: a power of a mod takes the
+ * place of the vanilla powers of its slot (see {@link io.github.nicolasgoyon.safehaven.beacon.PowerSelectionRule}).
  * {@code /safehaven chunks limit} shows and sets the maximum number of chunks that all the beacons load together.
  */
 public final class SafeHavenCommand {
@@ -58,19 +61,8 @@ public final class SafeHavenCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         LiteralCommandNode<CommandSourceStack> node = dispatcher.register(Commands.literal(SafeHavenApi.MOD_ID)
                 .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                .then(Commands.literal("function")
-                        .then(Commands.literal("get")
-                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
-                                        .executes(SafeHavenCommand::get)))
-                        .then(Commands.literal("set")
-                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
-                                        .then(Commands.argument("function", ResourceLocationArgument.id())
-                                                .suggests((context, builder) -> SharedSuggestionProvider.suggestResource(
-                                                        ModRegistries.FUNCTIONS.keySet(), builder))
-                                                .executes(SafeHavenCommand::set))))
-                        .then(Commands.literal("clear")
-                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
-                                        .executes(SafeHavenCommand::clear))))
+                .then(powerCommands("power"))
+                .then(powerCommands("function"))
                 .then(Commands.literal("chunks")
                         .then(Commands.literal("limit")
                                 .executes(SafeHavenCommand::getLimit)
@@ -81,6 +73,28 @@ public final class SafeHavenCommand {
         dispatcher.register(Commands.literal(LegacyIds.NAMESPACE)
                 .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .redirect(node));
+    }
+
+    /**
+     * Gives the commands that get, set and remove the power of a mod of a beacon. The literal "power" is the main name.
+     * The literal "function" is an alias with the same commands.
+     *
+     * @param name the literal of the commands
+     * @return the commands
+     */
+    private static LiteralArgumentBuilder<CommandSourceStack> powerCommands(String name) {
+        return Commands.literal(name)
+                .then(Commands.literal("get")
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(SafeHavenCommand::get)))
+                .then(Commands.literal("set")
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .then(Commands.argument("function", ResourceLocationArgument.id())
+                                        .suggests((context, builder) -> SharedSuggestionProvider.suggestResource(
+                                                ModRegistries.FUNCTIONS.keySet(), builder))
+                                        .executes(SafeHavenCommand::set))))
+                .then(Commands.literal("clear")
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .executes(SafeHavenCommand::clear)));
     }
 
     private static int get(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

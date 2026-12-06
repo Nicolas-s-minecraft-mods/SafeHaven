@@ -102,8 +102,8 @@ class BeaconPanelLayoutTest {
             assertTrue(width <= BeaconPanelLayout.MIN_GUI_WIDTH, powers + " powers: the panel fits in 320 pixels");
             assertTrue(width >= BeaconPanelLayout.VANILLA_WIDTH);
         }
-        assertEquals(270, BeaconPanelLayout.width(2), "The width with the two powers of SafeHaven");
-        assertEquals(295, BeaconPanelLayout.width(BeaconPanelLayout.MAX_PRIMARY_POWERS));
+        assertEquals(278, BeaconPanelLayout.width(2), "The width with the two powers of SafeHaven");
+        assertEquals(303, BeaconPanelLayout.width(BeaconPanelLayout.MAX_PRIMARY_POWERS));
         assertTrue(HEIGHT <= BeaconPanelLayout.MIN_GUI_HEIGHT, "The panel fits in 240 scaled pixels");
     }
 
@@ -238,8 +238,44 @@ class BeaconPanelLayoutTest {
         assertTrue(BeaconPanelLayout.UPPER_HEIGHT <= BeaconPanelLayout.INVENTORY_TOP,
                 "The upper part ends above the inventory");
         assertTrue(BeaconPanelLayout.ROW_BOTTOM <= BeaconPanelLayout.INVENTORY_TOP);
-        assertEquals(BeaconPanelLayout.VANILLA_SLOT_X + 40, BeaconPanelLayout.slotX(40),
-                "The stock slot moves with the right part");
+        assertEquals(BeaconPanelLayout.VANILLA_SLOT_X + 40 + BeaconPanelLayout.SECONDARY_EXTRA / 2,
+                BeaconPanelLayout.slotX(40), "The stock slot moves with the right part");
         assertEquals(100, BeaconPanelLayout.shiftedX(100, 40), "The left part does not move");
+    }
+
+    /** The width of "Pouvoir secondaire", the longest title of the game languages of the mod, in the font of the game. */
+    private static final int LONGEST_TITLE_WIDTH = 98;
+
+    @Test
+    void titlesHaveAMarginInTheirSections() {
+        for (int primary = 0; primary <= MAX_TESTED_POWERS; primary++) {
+            int extra = BeaconPanelLayout.extraWidth(primary);
+            int secondaryRoom = BeaconPanelLayout.titleRoom(
+                    BeaconPanelLayout.secondaryLeft(extra), BeaconPanelLayout.secondaryRight(extra));
+            assertTrue(secondaryRoom >= LONGEST_TITLE_WIDTH,
+                    "\"Pouvoir secondaire\" has a margin of " + BeaconPanelLayout.TITLE_MARGIN + " pixels");
+            int primaryRoom = BeaconPanelLayout.titleRoom(
+                    BeaconPanelLayout.PRIMARY_LEFT, BeaconPanelLayout.primaryRight(extra));
+            assertTrue(primaryRoom >= LONGEST_TITLE_WIDTH, "\"Pouvoir primaire\" has a margin");
+            int center = BeaconPanelLayout.secondaryLabelX(extra);
+            assertTrue(center - LONGEST_TITLE_WIDTH / 2
+                    >= BeaconPanelLayout.secondaryLeft(extra) + BeaconPanelLayout.TITLE_MARGIN,
+                    "The centered title is not near the left edge");
+            assertTrue(center + LONGEST_TITLE_WIDTH / 2
+                    <= BeaconPanelLayout.secondaryRight(extra) - BeaconPanelLayout.TITLE_MARGIN,
+                    "The centered title is not near the right edge");
+        }
+    }
+
+    @Test
+    void secondarySplitsAreInTheDarkAreaOfSecondaryPower() {
+        assertTrue(BeaconPanelLayout.SECONDARY_LEFT_SPLIT > VANILLA_SECONDARY_LEFT);
+        assertTrue(BeaconPanelLayout.SECONDARY_LEFT_SPLIT <= 144, "The split is at the left of the vanilla buttons");
+        assertTrue(BeaconPanelLayout.SECONDARY_RIGHT_SPLIT >= 168 + BUTTON_SIZE,
+                "The split is at the right of the vanilla buttons");
+        assertTrue(BeaconPanelLayout.SECONDARY_RIGHT_SPLIT < BeaconPanelLayout.VANILLA_SECONDARY_RIGHT);
+        assertEquals(BeaconPanelLayout.width(0) - BeaconPanelLayout.VANILLA_WIDTH
+                        - BeaconPanelLayout.extraWidth(0),
+                BeaconPanelLayout.SECONDARY_EXTRA, "The panel gets the columns of \"Secondary Power\"");
     }
 }

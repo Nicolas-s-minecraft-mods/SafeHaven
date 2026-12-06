@@ -3,6 +3,8 @@ package io.github.nicolasgoyon.safehaven.client.screen;
 import io.github.nicolasgoyon.safehaven.api.BeaconFunction;
 import io.github.nicolasgoyon.safehaven.api.PowerSlot;
 import io.github.nicolasgoyon.safehaven.beacon.PowerSelectionRule;
+import io.github.nicolasgoyon.safehaven.beacon.VanillaPowers;
+import io.github.nicolasgoyon.safehaven.client.ClientLocale;
 import io.github.nicolasgoyon.safehaven.cost.CostRules;
 import io.github.nicolasgoyon.safehaven.cost.FuelRules;
 import io.github.nicolasgoyon.safehaven.cost.ModTags;
@@ -10,6 +12,7 @@ import io.github.nicolasgoyon.safehaven.menu.BeaconMenuFunctions;
 import io.github.nicolasgoyon.safehaven.menu.BeaconPanelLayout;
 import io.github.nicolasgoyon.safehaven.menu.FunctionButtons;
 import io.github.nicolasgoyon.safehaven.menu.FunctionList;
+import io.github.nicolasgoyon.safehaven.menu.PowerChoice;
 import io.github.nicolasgoyon.safehaven.mixin.BeaconScreenAccessor;
 import io.github.nicolasgoyon.safehaven.registry.ModRegistries;
 import java.util.ArrayList;
@@ -63,9 +66,6 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
     private static final Component PRIMARY_LABEL = Component.translatable("block.minecraft.beacon.primary");
     private static final Component SECONDARY_LABEL = Component.translatable("block.minecraft.beacon.secondary");
 
-    /** The column of the texture that the screen stretches in the upper part. */
-    private static final int UPPER_FILL_U = BeaconPanelLayout.UPPER_SPLIT - 1;
-
     /** The column of the texture that the screen stretches in the lower part. */
     private static final int LOWER_FILL_U = BeaconPanelLayout.LOWER_SPLIT - 1;
 
@@ -78,17 +78,9 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
     @Nullable
     private BeaconStyleButton confirmButton;
 
-    /** True after the first choice of the player. Before it, the choice follows the beacon. */
-    private boolean chosen;
-
-    @Nullable
-    private Holder<MobEffect> chosenPrimary;
-
-    @Nullable
-    private Holder<MobEffect> chosenSecondary;
-
-    @Nullable
-    private ResourceKey<BeaconFunction> chosenPower;
+    /** The choice of the player. Before the first choice, it follows the beacon. */
+    private final PowerChoice<Holder<MobEffect>, ResourceKey<BeaconFunction>> choice =
+            new PowerChoice<>(SafeHavenBeaconScreen::powerSlot);
 
     public SafeHavenBeaconScreen(BeaconMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -184,42 +176,20 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
 
     /** Before the first choice of the player, the choice follows the powers of the beacon. */
     private void followTheBeacon() {
-        if (!chosen) {
-            chosenPrimary = menu.getPrimaryEffect();
-            chosenSecondary = menu.getSecondaryEffect();
-            chosenPower = currentPower();
-        }
+        choice.follow(menu.getPrimaryEffect(), menu.getSecondaryEffect(), currentPower());
     }
 
     /** Gives the choice to the vanilla parts of the screen, so that the vanilla buttons show it. */
     private void writeVanillaChoice() {
         followTheBeacon();
-        vanilla().safehaven$setPrimary(chosenPrimary);
-        vanilla().safehaven$setSecondary(chosenSecondary);
+        vanilla().safehaven$setPrimary(choice.primary());
+        vanilla().safehaven$setSecondary(choice.secondary());
+        choice.markShown();
     }
 
     /** Reads a click on a vanilla power button. A vanilla power removes the power of a mod of the same slot. */
-    private void readVanillaChoice(@Nullable Holder<MobEffect> primaryBefore, @Nullable Holder<MobEffect> secondaryBefore) {
-        Holder<MobEffect> primary = vanilla().safehaven$getPrimary();
-        Holder<MobEffect> secondary = vanilla().safehaven$getSecondary();
-        if (!Objects.equals(primary, primaryBefore)) {
-            chosen = true;
-            if (Objects.equals(chosenSecondary, chosenPrimary)) {
-                // The secondary power "primary II" follows the primary power.
-                chosenSecondary = null;
-            }
-            chosenPrimary = primary;
-            if (powerSlot(chosenPower) == PowerSlot.PRIMARY) {
-                chosenPower = null;
-            }
-        }
-        if (!Objects.equals(secondary, secondaryBefore)) {
-            chosen = true;
-            chosenSecondary = secondary;
-            if (powerSlot(chosenPower) == PowerSlot.SECONDARY) {
-                chosenPower = null;
-            }
-        }
+    private void readVanillaChoice() {
+        choice.readVanilla(vanilla().safehaven$getPrimary(), vanilla().safehaven$getSecondary());
         writeVanillaChoice();
         updatePowerButtons();
     }
@@ -232,16 +202,7 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
 
     private void choosePower(ResourceKey<BeaconFunction> key) {
         followTheBeacon();
-        chosen = true;
-        chosenPower = key;
-        if (powerSlot(key) == PowerSlot.PRIMARY) {
-            if (Objects.equals(chosenSecondary, chosenPrimary)) {
-                chosenSecondary = null;
-            }
-            chosenPrimary = null;
-        } else {
-            chosenSecondary = null;
-        }
+        choice.choosePower(key);
         writeVanillaChoice();
         updatePowerButtons();
     }
@@ -249,20 +210,16 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         writeVanillaChoice();
-        Holder<MobEffect> primary = vanilla().safehaven$getPrimary();
-        Holder<MobEffect> secondary = vanilla().safehaven$getSecondary();
         boolean result = super.mouseClicked(mouseX, mouseY, button);
-        readVanillaChoice(primary, secondary);
+        readVanillaChoice();
         return result;
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         writeVanillaChoice();
-        Holder<MobEffect> primary = vanilla().safehaven$getPrimary();
-        Holder<MobEffect> secondary = vanilla().safehaven$getSecondary();
         boolean result = super.keyPressed(keyCode, scanCode, modifiers);
-        readVanillaChoice(primary, secondary);
+        readVanillaChoice();
         return result;
     }
 
@@ -281,12 +238,24 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
             BeaconStyleButton button = powerButtons.get(i);
             button.active = power != null
                     && PowerSelectionRule.isAvailable(power.slot(), power.minPyramidLevel(), levels);
-            button.setSelected(key.equals(chosenPower));
+            button.setSelected(key.equals(choice.power()));
         }
         if (confirmButton != null) {
-            confirmButton.active = levels > 0
-                    && (chosenPrimary != null || chosenSecondary != null || chosenPower != null);
+            confirmButton.active = canConfirm(levels);
         }
+    }
+
+    /** Applies the rule of {@link PowerChoice#canConfirm} to the choice of the player. */
+    private boolean canConfirm(int levels) {
+        ResourceKey<BeaconFunction> key = choice.power();
+        BeaconFunction power = key == null ? null : ModRegistries.FUNCTIONS.get(key);
+        return PowerChoice.canConfirm(
+                levels,
+                VanillaPowers.primaryRow(choice.primary()),
+                VanillaPowers.secondaryKind(choice.primary(), choice.secondary()),
+                power == null ? null : power.slot(),
+                power == null ? 1 : power.minPyramidLevel(),
+                choice.removesPowers(menu.getPrimaryEffect(), menu.getSecondaryEffect(), currentPower()));
     }
 
     /** Sends the choice to the server: first the power of a mod, then the vanilla powers. The server checks the rule. */
@@ -295,13 +264,14 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
             return;
         }
         followTheBeacon();
-        int button = chosenPower == null
+        ResourceKey<BeaconFunction> power = choice.power();
+        int button = power == null
                 ? FunctionButtons.NONE
-                : FunctionButtons.buttonOf(FunctionList.sorted().indexOf(chosenPower));
+                : FunctionButtons.buttonOf(FunctionList.sorted().indexOf(power));
         minecraft.gameMode.handleInventoryButtonClick(menu.containerId, button);
         Objects.requireNonNull(minecraft.getConnection())
                 .send(new ServerboundSetBeaconPacket(
-                        Optional.ofNullable(chosenPrimary), Optional.ofNullable(chosenSecondary)));
+                        Optional.ofNullable(choice.primary()), Optional.ofNullable(choice.secondary())));
         minecraft.player.closeContainer();
     }
 
@@ -311,17 +281,29 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
         int top = topPos;
         int upper = BeaconPanelLayout.UPPER_HEIGHT;
         int lower = BeaconPanelLayout.HEIGHT - upper;
-        int split = BeaconPanelLayout.UPPER_SPLIT;
-        graphics.blit(TEXTURE, left, top, 0, 0, split, upper);
-        graphics.blit(TEXTURE, left + split, top, extraWidth, upper, UPPER_FILL_U, 0, 1, upper, TEXTURE_SIZE,
-                TEXTURE_SIZE);
-        graphics.blit(TEXTURE, left + split + extraWidth, top, split, 0, BeaconPanelLayout.VANILLA_WIDTH - split,
-                upper);
+        // The upper part: four parts of the texture, and one stretched column between two parts.
+        int half = BeaconPanelLayout.SECONDARY_EXTRA / 2;
+        int[] splits = {
+            BeaconPanelLayout.UPPER_SPLIT, BeaconPanelLayout.SECONDARY_LEFT_SPLIT, BeaconPanelLayout.SECONDARY_RIGHT_SPLIT
+        };
+        int[] stretches = {extraWidth, half, BeaconPanelLayout.SECONDARY_EXTRA - half};
+        int u = 0;
+        int x = left;
+        for (int i = 0; i < splits.length; i++) {
+            graphics.blit(TEXTURE, x, top, u, 0, splits[i] - u, upper);
+            x += splits[i] - u;
+            graphics.blit(TEXTURE, x, top, stretches[i], upper, splits[i] - 1, 0, 1, upper, TEXTURE_SIZE,
+                    TEXTURE_SIZE);
+            x += stretches[i];
+            u = splits[i];
+        }
+        graphics.blit(TEXTURE, x, top, u, 0, BeaconPanelLayout.VANILLA_WIDTH - u, upper);
         int lowerSplit = BeaconPanelLayout.LOWER_SPLIT;
+        int lowerStretch = extraWidth + BeaconPanelLayout.SECONDARY_EXTRA;
         graphics.blit(TEXTURE, left, top + upper, 0, upper, lowerSplit, lower);
-        graphics.blit(TEXTURE, left + lowerSplit, top + upper, extraWidth, lower, LOWER_FILL_U, upper, 1, lower,
+        graphics.blit(TEXTURE, left + lowerSplit, top + upper, lowerStretch, lower, LOWER_FILL_U, upper, 1, lower,
                 TEXTURE_SIZE, TEXTURE_SIZE);
-        graphics.blit(TEXTURE, left + lowerSplit + extraWidth, top + upper, lowerSplit, upper,
+        graphics.blit(TEXTURE, left + lowerSplit + lowerStretch, top + upper, lowerSplit, upper,
                 BeaconPanelLayout.VANILLA_WIDTH - lowerSplit, lower);
         // The consumable row: a grey area in place of the marks between the vanilla payment items.
         graphics.fill(
@@ -350,18 +332,18 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawCenteredString(font, PRIMARY_LABEL, BeaconPanelLayout.primaryLabelX(extraWidth),
-                BeaconPanelLayout.LABEL_Y, LABEL_COLOR);
-        graphics.drawCenteredString(font, SECONDARY_LABEL, BeaconPanelLayout.VANILLA_SECONDARY_LABEL_X + extraWidth,
-                BeaconPanelLayout.LABEL_Y, LABEL_COLOR);
+        drawTitle(graphics, PRIMARY_LABEL, BeaconPanelLayout.primaryLabelX(extraWidth), BeaconPanelLayout.PRIMARY_LEFT,
+                BeaconPanelLayout.primaryRight(extraWidth));
+        drawTitle(graphics, SECONDARY_LABEL, BeaconPanelLayout.secondaryLabelX(extraWidth),
+                BeaconPanelLayout.secondaryLeft(extraWidth), BeaconPanelLayout.secondaryRight(extraWidth));
         long remaining = functions.remainingTicks();
         if (remaining <= 0) {
             drawRowLine(graphics, 0, Component.translatable(PREFIX + "stock.empty"), INACTIVE_COLOR);
         } else if (FuelRules.isLow(remaining)) {
-            drawRowLine(graphics, 0, Component.translatable(PREFIX + "stock.low", CostRules.days(remaining)),
+            drawRowLine(graphics, 0, Component.translatable(PREFIX + "stock.low", CostRules.days(remaining, ClientLocale.current())),
                     INACTIVE_COLOR);
         } else {
-            drawRowLine(graphics, 0, Component.translatable(PREFIX + "stock", CostRules.days(remaining)), TEXT_COLOR);
+            drawRowLine(graphics, 0, Component.translatable(PREFIX + "stock", CostRules.days(remaining, ClientLocale.current())), TEXT_COLOR);
         }
         int ticks = functions.ticksPerItem();
         drawRowLine(graphics, 1,
@@ -397,6 +379,26 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
                     : ACTIVE_COLOR;
             default -> TEXT_COLOR;
         };
+    }
+
+    /**
+     * Draws the title of a dark section at its center, with {@link BeaconPanelLayout#TITLE_MARGIN} at each side. The
+     * title moves to stay in the section. If the title is too wide, it ends with "...".
+     */
+    private void drawTitle(GuiGraphics graphics, Component title, int center, int left, int right) {
+        int room = BeaconPanelLayout.titleRoom(left, right);
+        int minX = left + BeaconPanelLayout.TITLE_MARGIN;
+        FormattedCharSequence text;
+        int width = font.width(title);
+        if (width <= room) {
+            text = title.getVisualOrderText();
+        } else {
+            FormattedText cut = font.substrByWidth(title, room - font.width(ELLIPSIS));
+            text = Language.getInstance().getVisualOrder(FormattedText.composite(cut, ELLIPSIS));
+            width = font.width(text);
+        }
+        int x = Math.max(minX, Math.min(center - width / 2, minX + room - width));
+        graphics.drawString(font, text, x, BeaconPanelLayout.LABEL_Y, LABEL_COLOR);
     }
 
     /** Draws a line of the consumable row. If the text is too wide, it ends with "...". */
@@ -455,9 +457,9 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
         if (line < 2) {
             int ticks = functions.ticksPerItem();
             return List.of(
-                    Component.translatable(PREFIX + "stock.tooltip", CostRules.days(functions.remainingTicks())),
+                    Component.translatable(PREFIX + "stock.tooltip", CostRules.days(functions.remainingTicks(), ClientLocale.current())),
                     Component.translatable(PREFIX + "cost", CostRules.minutes(ticks), CostRules.seconds(ticks)),
-                    Component.translatable(PREFIX + "cost.stack", CostRules.STACK_SIZE, CostRules.stackDays(ticks)));
+                    Component.translatable(PREFIX + "cost.stack", CostRules.STACK_SIZE, CostRules.stackDays(ticks, ClientLocale.current())));
         }
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable(PREFIX + "state." + stateKey() + ".tooltip"));
