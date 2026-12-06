@@ -102,7 +102,7 @@
   "screen.safehaven.beacon.state.inactive.tooltip": "The power of the mod is not active. Check the pyramid level of the power.",
   "screen.safehaven.beacon.state.none": "No mod power",
   "screen.safehaven.beacon.state.none.tooltip": "The beacon has no power of a mod. Select one in \"Primary Power\" or \"Secondary Power\", then click \"Done\".",
-  "screen.safehaven.beacon.state.off": "Beacon off: no stock",
+  "screen.safehaven.beacon.state.off": "Off: no stock",
   "screen.safehaven.beacon.state.off.tooltip": "The beacon is off: it has no consumable.",
   "screen.safehaven.beacon.stock": "Stock: %s days",
   "screen.safehaven.beacon.stock.accepts": "Put one stack of one of these items:",

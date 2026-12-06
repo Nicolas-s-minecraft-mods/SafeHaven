@@ -100,15 +100,15 @@
   "screen.safehaven.beacon.state.active.tooltip": "Le pouvoir du mod est actif.",
   "screen.safehaven.beacon.state.inactive": "Inactive",
   "screen.safehaven.beacon.state.inactive.tooltip": "Le pouvoir du mod n'est pas actif. Vérifiez le niveau de pyramide du pouvoir.",
-  "screen.safehaven.beacon.state.none": "Aucun pouvoir de mod",
+  "screen.safehaven.beacon.state.none": "Aucun pouvoir",
   "screen.safehaven.beacon.state.none.tooltip": "La balise n'a aucun pouvoir de mod. Choisissez-en un dans « Pouvoir principal » ou « Pouvoir secondaire », puis cliquez sur « Terminé ».",
-  "screen.safehaven.beacon.state.off": "Éteinte : sans stock",
+  "screen.safehaven.beacon.state.off": "Éteinte",
   "screen.safehaven.beacon.state.off.tooltip": "La balise est éteinte : elle n'a pas de consommable.",
   "screen.safehaven.beacon.stock": "Stock : %s jours",
   "screen.safehaven.beacon.stock.accepts": "Mettez une pile d'un de ces objets :",
   "screen.safehaven.beacon.stock.empty": "Stock : vide",
   "screen.safehaven.beacon.stock.low": "Bas : %s jours",
   "screen.safehaven.beacon.stock.tooltip": "Stock : %s jours de jeu",
-  "screen.safehaven.beacon.state.active.chunks": "Actif : %s/%s",
+  "screen.safehaven.beacon.state.active.chunks": "Active : %s/%s",
   "screen.safehaven.beacon.power.level": "Niveau de pyramide %s ou plus. « Terminé » applique le pouvoir, sans paiement."
 }
