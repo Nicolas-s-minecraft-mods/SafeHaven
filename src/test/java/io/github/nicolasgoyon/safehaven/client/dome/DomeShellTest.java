@@ -75,25 +75,6 @@ class DomeShellTest {
     }
 
     @Test
-    void aDomeOutOfTheTerrainStandsOnTheEdgeOfTheTerrain() {
-        assertEquals(128 - 12.8, DomeShell.terrainDistance(128), EPSILON);
-        assertEquals(32 - 4, DomeShell.terrainDistance(32), EPSILON);
-        assertEquals(512 - 51.2, DomeShell.terrainDistance(512), EPSILON);
-        assertEquals(1024 - 64, DomeShell.terrainDistance(1024), EPSILON);
-        assertEquals(1.0, DomeShell.groundScale(100, 115.2), EPSILON, "In the terrain distance");
-        assertEquals(115.2 / 400, DomeShell.groundScale(400, 115.2), EPSILON);
-        assertEquals(67.0, DomeShell.baseY(67.0, 63.0, 1.0), EPSILON, "In the terrain, at the beacon");
-        assertEquals(64.0, DomeShell.baseY(67.0, 63.0, 0.25), EPSILON);
-        assertEquals(63.0, DomeShell.baseY(67.0, 63.0, 0.0), EPSILON);
-        double previous = 67.0;
-        for (int d = 100; d <= 600; d++) {
-            double y = DomeShell.baseY(67.0, 63.0, DomeShell.groundScale(d, 115.2));
-            assertTrue(Math.abs(y - previous) < 0.1, "No jump of the base at " + d);
-            previous = y;
-        }
-    }
-
-    @Test
     void theRimIsBrightWhenTheViewIsParallelToTheSurface() {
         assertEquals(1.0, DomeShell.rim(0.0), EPSILON);
         assertEquals(0.0, DomeShell.rim(1.0), EPSILON);

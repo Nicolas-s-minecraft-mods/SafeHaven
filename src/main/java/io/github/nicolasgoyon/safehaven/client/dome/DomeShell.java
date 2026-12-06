@@ -167,45 +167,6 @@ public final class DomeShell {
     }
 
     /**
-     * Gives the distance from the camera where the vanilla fog starts. The client shows the terrain until about this
-     * distance.
-     *
-     * @param renderDistance the render distance of the client, in blocks
-     * @return the distance in blocks
-     */
-    public static double terrainDistance(double renderDistance) {
-        return renderDistance - Math.max(4.0, Math.min(64.0, renderDistance / 10.0));
-    }
-
-    /**
-     * Gives the factor that moves a dome out of the terrain distance to the edge of the terrain. The client moves the
-     * base centre of the dome toward the camera by this factor, and makes the dome smaller by the same factor. Thus the
-     * dome keeps its angular width, and its height above the last terrain that the player sees.
-     *
-     * @param toCenter the horizontal distance from the camera to the centre of the dome
-     * @param terrainDistance the distance from {@link #terrainDistance(double)}
-     * @return 1 when the centre is in the terrain distance, else a value less than 1
-     */
-    public static double groundScale(double toCenter, double terrainDistance) {
-        if (toCenter <= terrainDistance || toCenter <= 0.0 || terrainDistance <= 0.0) {
-            return 1.0;
-        }
-        return terrainDistance / toCenter;
-    }
-
-    /**
-     * Gives the height of the ground under a dome that the client moves with {@link #groundScale(double, double)}.
-     *
-     * @param beaconY the height of the beacon
-     * @param edgeGroundY the height of the ground at the terrain distance, in the direction of the dome
-     * @param groundScale the factor from {@link #groundScale(double, double)}
-     * @return the height of the beacon for a factor of 1, a height near the ground at the edge for a small factor
-     */
-    public static double baseY(double beaconY, double edgeGroundY, double groundScale) {
-        return edgeGroundY + (beaconY - edgeGroundY) * groundScale;
-    }
-
-    /**
      * Gives the light of the rim at a vertex.
      *
      * @param cosine the cosine of the angle between the view direction and the normal of the surface, from -1 to 1

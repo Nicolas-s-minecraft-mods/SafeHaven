@@ -60,8 +60,7 @@ public final class DomeRenderer {
         for (AreaSyncPayload.Area area : areas) {
             addDome(buffer, pose, level, area, camera, feetY, style);
         }
-        double terrainDistance = DomeShell.terrainDistance(minecraft.options.getEffectiveRenderDistance() * 16.0);
-        addShells(buffer, pose, level, areas, camera, minecraft.gameRenderer.getDepthFar(), terrainDistance, style);
+        addShells(buffer, pose, areas, camera, minecraft.gameRenderer.getDepthFar(), style);
         MeshData mesh = buffer.build();
         if (mesh != null) {
             RenderSystem.enableBlend();
@@ -137,11 +136,9 @@ public final class DomeRenderer {
     private static void addShells(
             BufferBuilder buffer,
             Matrix4f pose,
-            ClientLevel level,
             List<AreaSyncPayload.Area> areas,
             Vec3 camera,
             double farPlane,
-            double terrainDistance,
             Style style) {
         if (style.rimBrightness() <= 0 && style.domeOpacity() <= 0) {
             return;
@@ -161,42 +158,32 @@ public final class DomeRenderer {
         int selected = DomeShell.selectNearest(shellDistances, count, SELECTED, SELECTED_DISTANCES);
         DomeShell.Cap cap = DomeShell.cap(style.capHeight());
         for (int i = 0; i < selected && SELECTED_DISTANCES[i] < Double.MAX_VALUE; i++) {
-            addShell(buffer, pose, level, cap, areas.get(SELECTED[i]), camera, farPlane, terrainDistance, style);
+            addShell(buffer, pose, cap, areas.get(SELECTED[i]), camera, farPlane, style);
         }
     }
 
     /**
      * Adds the far dome of one area: a cap that floats above the area, with a bright arc. The opacity of each vertex
-     * comes from its rim light and from the fade of the band near the rim. Out of the terrain distance, the client
-     * moves the dome toward the camera to the edge of the terrain, and makes it smaller by the same factor (see
-     * {@link DomeShell#groundScale(double, double)}). Thus the dome keeps its angular width and stays above the last
-     * terrain that the player sees.
+     * comes from its rim light and from the fade of the band near the rim.
      */
     private static void addShell(
             BufferBuilder buffer,
             Matrix4f pose,
-            ClientLevel level,
             DomeShell.Cap cap,
             AreaSyncPayload.Area area,
             Vec3 camera,
             double farPlane,
-            double terrainDistance,
             Style style) {
         double centerX = area.center().getX() + 0.5;
         double centerZ = area.center().getZ() + 0.5;
         double areaRadius = DomeGeometry.edgeRadius(area.radius());
         double toCenter = DomeGeometry.horizontalDistance(camera.x, camera.z, centerX, centerZ);
         double fade = DomeShell.fade(toCenter - areaRadius, style.fadeStart(), style.fadeEnd(), style.farDistance());
-        double ground = DomeShell.groundScale(toCenter, terrainDistance);
-        double baseX = camera.x + (centerX - camera.x) * ground;
-        double baseZ = camera.z + (centerZ - camera.z) * ground;
-        double beaconY = area.center().getY();
-        double groundY = ground < 1.0 ? DomeShell.baseY(beaconY, edgeGroundY(level, baseX, baseZ, beaconY), ground) : beaconY;
         double rimRadius = DomeShell.rimRadius(areaRadius, style.width());
-        double rimY = groundY + DomeShell.elevation(areaRadius, style.elevation()) * ground;
-        double sphere = DomeShell.sphereRadius(rimRadius, cap.heightPercent()) * ground;
+        double rimY = area.center().getY() + DomeShell.elevation(areaRadius, style.elevation());
+        double sphere = DomeShell.sphereRadius(rimRadius, cap.heightPercent());
         double sphereY = rimY - sphere * cap.baseY();
-        double horizontal = toCenter * ground + rimRadius * ground;
+        double horizontal = toCenter + rimRadius;
         double vertical = Math.abs(rimY - camera.y) + sphere;
         double scale = DomeShell.farScale(Math.sqrt(horizontal * horizontal + vertical * vertical), farPlane);
         float red = DomeColors.red(style.veilRgb());
@@ -206,9 +193,9 @@ public final class DomeRenderer {
             double nx = cap.x(v);
             double ny = cap.y(v);
             double nz = cap.z(v);
-            double rx = baseX + sphere * nx - camera.x;
+            double rx = centerX + sphere * nx - camera.x;
             double ry = sphereY + sphere * ny - camera.y;
-            double rz = baseZ + sphere * nz - camera.z;
+            double rz = centerZ + sphere * nz - camera.z;
             double length = Math.sqrt(rx * rx + ry * ry + rz * rz);
             double cosine = length > 0.0 ? (rx * nx + ry * ny + rz * nz) / length : 1.0;
             double rim = DomeShell.rim(cosine);
@@ -225,15 +212,6 @@ public final class DomeRenderer {
                             DomeShell.rimColor(blue, rim),
                             alpha);
         }
-    }
-
-    /**
-     * Gives the height of the ground at a position: the top of the terrain or of the water. When the client has no
-     * chunk at this position, the method gives the fallback height.
-     */
-    private static double edgeGroundY(ClientLevel level, double x, double z, double fallback) {
-        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(x), Mth.floor(z));
-        return y > level.getMinBuildHeight() ? y : fallback;
     }
 
     /** Adds a vertical quad between two points, with an opacity for each corner. */

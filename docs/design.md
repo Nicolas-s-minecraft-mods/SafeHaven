@@ -201,10 +201,12 @@ The API is for other mods. [api.md](api.md) gives the dependency and examples. F
 - Near the edge, the veil fades out. The dome shows a ring of light on the ground, with particles. It is not a wall, and the player sees through it.
 - The veil fades with the distance. At 256 blocks from the edge, the client does not show the dome.
 - In a cave, more than 6 blocks under the ground, the ring is at the level of the feet of the player.
-- The cupola is a spherical cap. Its base circle is the circle of the area, at the height of the beacon. Its height is 25 % of the diameter of its sphere (client option `dome.capHeight`, from 5 to 50 %; 50 % gives a hemisphere). For a cap of height `h = 2kR` and of base radius `a`, the radius of the sphere is `R = a / (2 sqrt(k (1 - k)))`. With `k = 0.25`, `R = a / sqrt(0.75)`, and the centre of the sphere is `R / 2` below the base.
-- The surface of the cupola is almost transparent. Its rim is bright and almost white: the light of a vertex comes from the angle between the view direction and the surface. Thus from far, the player sees a thin arc of light above the area.
-- The bottom band of the cupola (20 % of its height) fades in from the base. Thus the cupola has no visible base line.
-- The client shows the terrain until the fog starts: the render distance minus 10 % of it (4 blocks at least, 64 blocks at most). A cupola whose centre is farther moves toward the camera to this terrain distance, and becomes smaller by the same factor. Thus it keeps its angular width. Its base goes to the height of the ground at the terrain distance, in the direction of the cupola. Thus the cupola stands on the last terrain that the player sees, and does not float above the horizon.
+- The cupola is a shallow spherical cap that floats in the sky above the area, like a lid. Its centre is on the vertical axis of the beacon, and the beam goes through it. The cap is an open surface: it has no base.
+- The rim circle of the cupola is above the beacon. Its height is 100 % of the radius of the area (client option `dome.elevation`), and 48 blocks at least. Thus the cupola of a small area is also high in the sky.
+- The radius of the rim circle is 150 % of the radius of the area (client option `dome.width`). Thus the cupola is wider than the area.
+- The height of the cap is 25 % of the diameter of its sphere (client option `dome.capHeight`, from 5 to 50 %). 50 % gives a half sphere. For a cap of height `h = 2kR` and of rim radius `a`, the radius of the sphere is `R = a / (2 sqrt(k (1 - k)))`. With `k = 0.25`, `R = a / sqrt(0.75)`.
+- The surface of the cupola is almost transparent. Its arc is bright and almost white: the light of a vertex comes from the angle between the view direction and the surface. Thus from far, the player sees a thin arc of light high above the area.
+- The band of the cupola near its rim (35 % of the height of the cap) fades in from the rim. Thus the ends of the arc dissolve in the sky, and the cupola has no visible base line.
 - The cupola fades in with the horizontal distance from the player to the edge of the area. It has no light at 24 blocks or less, and inside the area. It has its full light at 128 blocks or more. The fade is smooth. Thus near the beacon, the cylinder shows the edge, and the cupola does not cover the sky.
 - The cupola uses the color of the veil. The default opacities are 3 % for its surface and 85 % for its rim.
 - The client draws at most 16 cupolas in a frame: the nearest. The mesh of a cupola has 2304 vertices (48 segments, 12 rings). The client makes the mesh again only when the option `dome.capHeight` changes.
@@ -251,6 +253,7 @@ A change of the server options applies at once to the active beacons. The server
 | `dome.farDistance` | server | 512 (blocks from the edge) | #85 |
 | `dome.farDistance` | client | 512 (blocks from the edge) | #85 |
 | `dome.capHeight` | client | 25 (percent of the diameter of the sphere) | #89 |
+| `dome.elevation`, `dome.width` | client | 100, 150 (percent of the radius of the area) | #89 |
 | `warnings.lowStock` | client | on | #30 |
 
 ## Open questions
