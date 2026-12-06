@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.nicolasgoyon.safehaven.config.SafeHavenConfig;
 import io.github.nicolasgoyon.safehaven.network.AreaSyncPayload;
@@ -60,7 +61,8 @@ public final class DomeRenderer {
         for (AreaSyncPayload.Area area : areas) {
             addDome(buffer, pose, level, area, camera, feetY, style);
         }
-        addShells(buffer, pose, areas, camera, minecraft.gameRenderer.getDepthFar(), style);
+        double renderDistance = minecraft.options.getEffectiveRenderDistance() * 16.0;
+        addShells(buffer, pose, areas, camera, minecraft.gameRenderer.getDepthFar(), renderDistance, style);
         MeshData mesh = buffer.build();
         if (mesh != null) {
             RenderSystem.enableBlend();
@@ -130,8 +132,8 @@ public final class DomeRenderer {
     private static final double[] SELECTED_DISTANCES = new double[DomeShell.MAX_DOMES];
 
     /**
-     * Adds the far domes of the nearest areas with a fade more than 0. The method makes no new objects, except
-     * when the number of areas becomes larger than all the earlier numbers.
+     * Adds the far domes and the far beams of the nearest areas with a fade more than 0. The method makes no new
+     * objects, except when the number of areas becomes larger than all the earlier numbers.
      */
     private static void addShells(
             BufferBuilder buffer,
@@ -139,8 +141,10 @@ public final class DomeRenderer {
             List<AreaSyncPayload.Area> areas,
             Vec3 camera,
             double farPlane,
+            double renderDistance,
             Style style) {
-        if (style.rimBrightness() <= 0 && style.domeOpacity() <= 0) {
+        boolean shells = style.rimBrightness() > 0 || style.domeOpacity() > 0;
+        if (!shells && !style.farBeam()) {
             return;
         }
         int count = areas.size();
@@ -158,8 +162,83 @@ public final class DomeRenderer {
         int selected = DomeShell.selectNearest(shellDistances, count, SELECTED, SELECTED_DISTANCES);
         DomeShell.Cap cap = DomeShell.cap(style.capHeight());
         for (int i = 0; i < selected && SELECTED_DISTANCES[i] < Double.MAX_VALUE; i++) {
-            addShell(buffer, pose, cap, areas.get(SELECTED[i]), camera, farPlane, style);
+            AreaSyncPayload.Area area = areas.get(SELECTED[i]);
+            if (shells) {
+                addShell(buffer, pose, cap, area, camera, farPlane, style);
+            }
+            if (style.farBeam()) {
+                addBeam(buffer, pose, area, camera, farPlane, renderDistance, style);
+            }
         }
+    }
+
+    /**
+     * Adds the far beam of one area: a thin vertical quad with a glow, turned to the camera. In the render distance,
+     * the vanilla beam shows and the far beam has no light (see {@link FarBeam}).
+     */
+    private static void addBeam(
+            BufferBuilder buffer,
+            Matrix4f pose,
+            AreaSyncPayload.Area area,
+            Vec3 camera,
+            double farPlane,
+            double renderDistance,
+            Style style) {
+        double x = area.center().getX() + 0.5;
+        double z = area.center().getZ() + 0.5;
+        double dx = x - camera.x;
+        double dz = z - camera.z;
+        double distance = Math.sqrt(dx * dx + dz * dz);
+        double edgeDistance = distance - DomeGeometry.edgeRadius(area.radius());
+        double fade = FarBeam.fade(distance, renderDistance, edgeDistance, style.farDistance());
+        if (fade <= 0.0 || distance <= 0.0) {
+            return;
+        }
+        double bottom = area.center().getY() + 1.0;
+        double top = bottom + FarBeam.HEIGHT;
+        double vertical = Math.max(Math.abs(top - camera.y), Math.abs(bottom - camera.y));
+        double scale = DomeShell.farScale(Math.sqrt(distance * distance + vertical * vertical), farPlane);
+        double sideX = -dz / distance;
+        double sideZ = dx / distance;
+        double half = FarBeam.width(distance) / 2.0;
+        int rgb = area.beamColor();
+        beamQuad(buffer, pose, camera, rgb, x, z, sideX * half, sideZ * half, bottom, top, scale, FarBeam.alpha(fade));
+        double glow = half * FarBeam.GLOW_FACTOR;
+        beamQuad(buffer, pose, camera, rgb, x, z, sideX * glow, sideZ * glow, bottom, top, scale,
+                FarBeam.glowAlpha(fade));
+    }
+
+    /** Adds a vertex, moved toward the camera by a scale factor. */
+    private static VertexConsumer beamVertex(
+            BufferBuilder buffer, Matrix4f pose, Vec3 camera, double x, double y, double z, double scale) {
+        return buffer.addVertex(
+                pose,
+                (float) (camera.x + (x - camera.x) * scale),
+                (float) (camera.y + (y - camera.y) * scale),
+                (float) (camera.z + (z - camera.z) * scale));
+    }
+
+    /** Adds a vertical quad of a beam, moved toward the camera by a scale factor. */
+    private static void beamQuad(
+            BufferBuilder buffer,
+            Matrix4f pose,
+            Vec3 camera,
+            int rgb,
+            double x,
+            double z,
+            double halfX,
+            double halfZ,
+            double bottom,
+            double top,
+            double scale,
+            float alpha) {
+        float red = DomeColors.red(rgb);
+        float green = DomeColors.green(rgb);
+        float blue = DomeColors.blue(rgb);
+        beamVertex(buffer, pose, camera, x - halfX, bottom, z - halfZ, scale).setColor(red, green, blue, alpha);
+        beamVertex(buffer, pose, camera, x + halfX, bottom, z + halfZ, scale).setColor(red, green, blue, alpha);
+        beamVertex(buffer, pose, camera, x + halfX, top, z + halfZ, scale).setColor(red, green, blue, alpha);
+        beamVertex(buffer, pose, camera, x - halfX, top, z - halfZ, scale).setColor(red, green, blue, alpha);
     }
 
     /**
@@ -255,6 +334,7 @@ public final class DomeRenderer {
      * @param capHeight the height of the cap of the far dome, in percent of the diameter of its sphere
      * @param elevation the height of the rim of the far dome above the beacon, in percent of the radius of the area
      * @param width the radius of the rim of the far dome, in percent of the radius of the area
+     * @param farBeam true if the client draws the far beams
      */
     private record Style(
             int veilRgb,
@@ -268,7 +348,8 @@ public final class DomeRenderer {
             int farDistance,
             int capHeight,
             int elevation,
-            int width) {
+            int width,
+            boolean farBeam) {
         static Style fromOptions() {
             SafeHavenConfig.Client options = SafeHavenConfig.CLIENT;
             return new Style(
@@ -283,7 +364,8 @@ public final class DomeRenderer {
                     options.farDistance(),
                     options.capHeight(),
                     options.elevation(),
-                    options.width());
+                    options.width(),
+                    options.farBeam());
         }
     }
 

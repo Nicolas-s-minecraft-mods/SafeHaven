@@ -15,6 +15,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -51,6 +52,24 @@ public final class DomeGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(hasArea(level, beacon, 20), "The dome must have a radius of 20"))
                 .thenExecute(() -> helper.setBlock(BeaconTestSupport.BEACON.above(), Blocks.STONE))
                 .thenWaitUntil(() -> helper.assertFalse(hasAnyArea(level, beacon), "A blocked beam has no dome"))
+                .thenExecute(() -> BeaconTestSupport.removeBeacon(helper))
+                .thenSucceed();
+    }
+
+    /** The area has the color of the top of the beam, so that the client draws the far beam with this color. */
+    @GameTest(template = "beacon", timeoutTicks = TIMEOUT, batch = "safehaven_dome_beam_color")
+    public static void areaHasTheColorOfTheBeam(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos beacon = BeaconTestSupport.buildBeacon(helper, 1);
+        SafeHavenApi.setFunction(level, beacon, ModFunctions.NO_HOSTILE_SPAWNS.getKey());
+        int red = DyeColor.RED.getTextureDiffuseColor() & AreaSyncPayload.Area.WHITE;
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(
+                        hasArea(level, beacon, 20), "A beam with no glass must be white"))
+                .thenExecute(() -> helper.setBlock(BeaconTestSupport.BEACON.above(), Blocks.RED_STAINED_GLASS))
+                .thenWaitUntil(() -> helper.assertTrue(
+                        AreaSync.areas(level).contains(new AreaSyncPayload.Area(beacon, 20, red)),
+                        "The area must have the color of the red beam"))
                 .thenExecute(() -> BeaconTestSupport.removeBeacon(helper))
                 .thenSucceed();
     }

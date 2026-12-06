@@ -20,6 +20,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
@@ -121,7 +122,9 @@ public final class AreaSync {
         for (ActiveBeacon beacon : BeaconTracker.activeBeacons(level)) {
             BeaconFunction function = ModRegistries.FUNCTIONS.get(beacon.function());
             if (function != null && function.showsArea()) {
-                result.put(beacon.pos(), new AreaSyncPayload.Area(beacon.pos(), beacon.area().radius()));
+                result.put(
+                        beacon.pos(),
+                        new AreaSyncPayload.Area(beacon.pos(), beacon.area().radius(), beamColor(level, beacon.pos())));
             }
         }
         Long2IntMap beams = BeamBeacons.of(level);
@@ -130,9 +133,22 @@ public final class AreaSync {
         for (long packed : positions) {
             BlockPos pos = BlockPos.of(packed);
             int radius = SafeHavenConfig.SERVER.radius(beams.get(packed));
-            result.putIfAbsent(pos, new AreaSyncPayload.Area(pos, radius));
+            result.putIfAbsent(pos, new AreaSyncPayload.Area(pos, radius, beamColor(level, pos)));
         }
         return new ArrayList<>(result.values());
+    }
+
+    /**
+     * Gives the color of the top of the beam of a beacon. The method does not load the chunk.
+     *
+     * @return the color in the format 0xRRGGBB, or white when the chunk is not loaded or the beacon has no beam
+     */
+    private static int beamColor(ServerLevel level, BlockPos pos) {
+        if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof BeaconBlockEntity beacon)) {
+            return AreaSyncPayload.Area.WHITE;
+        }
+        List<BeaconBlockEntity.BeaconBeamSection> sections = beacon.getBeamSections();
+        return sections.isEmpty() ? AreaSyncPayload.Area.WHITE : sections.get(sections.size() - 1).getColor();
     }
 
     /**
