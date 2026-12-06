@@ -31,6 +31,8 @@
   "safehaven.configuration.elevation.tooltip": "The height of the rim of the far dome above the beacon, in percent of the radius of the area. The height is 48 blocks at least.",
   "safehaven.configuration.width": "Width of the far dome (%)",
   "safehaven.configuration.width.tooltip": "The radius of the rim of the far dome, in percent of the radius of the area.",
+  "safehaven.configuration.farBeam": "Show the far beams",
+  "safehaven.configuration.farBeam.tooltip": "On: the game shows a thin beam for each far dome, out of the render distance. In the render distance, the vanilla beam shows.",
   "safehaven.configuration.levelBonus": "Level bonus of the powers",
   "safehaven.configuration.levelBonus.tooltip": "The bonus to the level of each vanilla power of an active beacon. With 1, Speed I becomes Speed II. With no consumable required, the powers get no bonus.",
   "safehaven.configuration.loadedChunks": "Loaded chunks",

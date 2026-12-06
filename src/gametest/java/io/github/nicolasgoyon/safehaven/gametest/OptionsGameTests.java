@@ -8,7 +8,6 @@ import io.github.nicolasgoyon.safehaven.function.ChunkRules;
 import io.github.nicolasgoyon.safehaven.function.LoadedChunks;
 import io.github.nicolasgoyon.safehaven.function.ModFunctions;
 import io.github.nicolasgoyon.safehaven.network.AreaSync;
-import io.github.nicolasgoyon.safehaven.network.AreaSyncPayload;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -75,7 +74,7 @@ public final class OptionsGameTests {
                                 SafeHavenApi.isCovered(level, far, ModFunctions.LOADED_CHUNKS.getKey()),
                                 "The new area must cover the far position");
                         helper.assertTrue(
-                                AreaSync.areas(level).contains(new AreaSyncPayload.Area(beacon, NEW_RADIUS)),
+                                DomeGameTests.containsArea(AreaSync.areas(level), beacon, NEW_RADIUS),
                                 "The dome must use the new radius");
                         helper.assertTrue(AreaSync.isChanged(level), "The server must send the areas again");
                     } finally {

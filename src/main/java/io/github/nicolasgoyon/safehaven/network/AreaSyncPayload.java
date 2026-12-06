@@ -43,15 +43,37 @@ public record AreaSyncPayload(List<Area> areas) implements CustomPacketPayload {
      *
      * @param center the position of the beacon
      * @param radius the radius of the area in blocks
+     * @param beamColor the color of the top of the beam, in the format 0xRRGGBB. {@link #WHITE} when the server does
+     *     not know the color.
      */
-    public record Area(BlockPos center, int radius) {
+    public record Area(BlockPos center, int radius, int beamColor) {
+        /** The color of a beam with no stained glass. */
+        public static final int WHITE = 0xFFFFFF;
+
         /** The codec of an area. */
         public static final StreamCodec<ByteBuf, Area> STREAM_CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, Area::center, ByteBufCodecs.VAR_INT, Area::radius, Area::new);
+                BlockPos.STREAM_CODEC,
+                Area::center,
+                ByteBufCodecs.VAR_INT,
+                Area::radius,
+                ByteBufCodecs.INT,
+                Area::beamColor,
+                Area::new);
 
         /** Makes an area. */
         public Area {
             center = center.immutable();
+            beamColor &= WHITE;
+        }
+
+        /**
+         * Makes an area with a white beam.
+         *
+         * @param center the position of the beacon
+         * @param radius the radius of the area in blocks
+         */
+        public Area(BlockPos center, int radius) {
+            this(center, radius, WHITE);
         }
     }
 }

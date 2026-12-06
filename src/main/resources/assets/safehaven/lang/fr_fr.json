@@ -31,6 +31,8 @@
   "safehaven.configuration.elevation.tooltip": "La hauteur du bord du dôme lointain au-dessus de la balise, en pourcentage du rayon de la zone. La hauteur est de 48 blocs au minimum.",
   "safehaven.configuration.width": "Largeur du dôme lointain (%)",
   "safehaven.configuration.width.tooltip": "Le rayon du bord du dôme lointain, en pourcentage du rayon de la zone.",
+  "safehaven.configuration.farBeam": "Montrer les faisceaux lointains",
+  "safehaven.configuration.farBeam.tooltip": "Activé : le jeu montre un faisceau fin pour chaque dôme lointain, hors de la distance d'affichage. Dans la distance d'affichage, le faisceau vanilla apparaît.",
   "safehaven.configuration.levelBonus": "Bonus de niveau des pouvoirs",
   "safehaven.configuration.levelBonus.tooltip": "Le bonus au niveau de chaque pouvoir vanilla d'une balise active. Avec 1, Vitesse I devient Vitesse II. Sans consommable obligatoire, les pouvoirs n'ont pas de bonus.",
   "safehaven.configuration.loadedChunks": "Chunks chargés",

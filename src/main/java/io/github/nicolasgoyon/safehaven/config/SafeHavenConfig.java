@@ -375,6 +375,9 @@ public final class SafeHavenConfig {
         /** The radius of the rim of the far dome, in percent of the radius of the area. */
         private final ModConfigSpec.IntValue width;
 
+        /** True if the client draws a thin beam for each beacon out of its render distance. */
+        private final ModConfigSpec.BooleanValue farBeam;
+
         /** True if the client warns the player when the stock of a beacon is low. */
         private final ModConfigSpec.BooleanValue lowStockWarning;
 
@@ -432,6 +435,10 @@ public final class SafeHavenConfig {
             width = builder.comment("The radius of the rim of the far dome, in percent of the radius of the area.")
                     .translation(key("width"))
                     .defineInRange("width", DomeShell.DEFAULT_WIDTH, DomeShell.MIN_WIDTH, DomeShell.MAX_WIDTH);
+            farBeam = builder.comment("True: the client shows a thin beam for each far dome, out of the render "
+                            + "distance. In the render distance, the vanilla beam shows.")
+                    .translation(key("farBeam"))
+                    .define("farBeam", true);
             builder.pop();
 
             builder.comment("The warnings of the beacons.").translation(key("warnings")).push("warnings");
@@ -548,6 +555,15 @@ public final class SafeHavenConfig {
          */
         public int width() {
             return width.getAsInt();
+        }
+
+        /**
+         * Tells if the client shows the far beams.
+         *
+         * @return the value of the client option {@code dome.farBeam}
+         */
+        public boolean farBeam() {
+            return farBeam.getAsBoolean();
         }
 
         /**
