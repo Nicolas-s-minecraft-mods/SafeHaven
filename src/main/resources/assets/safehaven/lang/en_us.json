@@ -109,6 +109,6 @@
   "screen.safehaven.beacon.stock.empty": "Stock: empty",
   "screen.safehaven.beacon.stock.low": "Low: %s days",
   "screen.safehaven.beacon.stock.tooltip": "Stock: %s game days",
-  "screen.safehaven.beacon.state.active.chunks": "Active: %s/%s chunks",
+  "screen.safehaven.beacon.state.active.chunks": "Active: %s/%s",
   "screen.safehaven.beacon.power.level": "Pyramid level %s or more. \"Done\" applies the power, with no payment."
 }

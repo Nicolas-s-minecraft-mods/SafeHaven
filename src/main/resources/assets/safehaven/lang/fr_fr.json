@@ -109,6 +109,6 @@
   "screen.safehaven.beacon.stock.empty": "Stock : vide",
   "screen.safehaven.beacon.stock.low": "Bas : %s jours",
   "screen.safehaven.beacon.stock.tooltip": "Stock : %s jours de jeu",
-  "screen.safehaven.beacon.state.active.chunks": "Actif : %s/%s chunks",
+  "screen.safehaven.beacon.state.active.chunks": "Actif : %s/%s",
   "screen.safehaven.beacon.power.level": "Niveau de pyramide %s ou plus. « Terminé » applique le pouvoir, sans paiement."
 }
