@@ -3,6 +3,7 @@ package io.github.nicolasgoyon.safehaven.gametest;
 import io.github.nicolasgoyon.safehaven.SafeHaven;
 import io.github.nicolasgoyon.safehaven.api.BeaconFunction;
 import io.github.nicolasgoyon.safehaven.api.BeaconFunctionEvent;
+import io.github.nicolasgoyon.safehaven.api.PowerSlot;
 import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +28,16 @@ public final class TestFunctions {
             SafeHavenApi.FUNCTION_REGISTRY_KEY,
             ResourceLocation.fromNamespaceAndPath(SafeHaven.MOD_ID, "test_no_area"));
 
+    /** A primary power with the minimum pyramid level 2. Only the GameTests use it. */
+    public static final ResourceKey<BeaconFunction> LEVEL_TWO = ResourceKey.create(
+            SafeHavenApi.FUNCTION_REGISTRY_KEY,
+            ResourceLocation.fromNamespaceAndPath(SafeHaven.MOD_ID, "test_level_two"));
+
+    /** A secondary power. Only the GameTests use it. */
+    public static final ResourceKey<BeaconFunction> SECONDARY = ResourceKey.create(
+            SafeHavenApi.FUNCTION_REGISTRY_KEY,
+            ResourceLocation.fromNamespaceAndPath(SafeHaven.MOD_ID, "test_secondary"));
+
     private static final List<BeaconFunctionEvent> EVENTS = new ArrayList<>();
 
     static {
@@ -45,6 +56,12 @@ public final class TestFunctions {
             helper.register(
                     NO_AREA,
                     BeaconFunction.builder().icon(() -> Items.DIRT).showsArea(false).build());
+            helper.register(
+                    LEVEL_TWO,
+                    BeaconFunction.builder().icon(() -> Items.GRAVEL).minPyramidLevel(2).build());
+            helper.register(
+                    SECONDARY,
+                    BeaconFunction.builder().icon(() -> Items.SAND).slot(PowerSlot.SECONDARY).build());
         });
     }
 

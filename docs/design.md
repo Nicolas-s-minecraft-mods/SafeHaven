@@ -10,7 +10,8 @@ The mod has the API for other mods, the area of a beacon and the command for the
 
 - **Pyramid level**: the number of complete layers of the pyramid under the beacon, from 0 to 4. The game calculates this number.
 - **Beam**: the light beam of the beacon. A block that stops light (for example stone) stops the beam. Glass does not stop the beam.
-- **Function**: a SafeHaven effect of a beacon, for example "no hostile spawns". A function is different from a vanilla power (Speed, Haste, Resistance, Jump Boost, Strength, Regeneration).
+- **Function**: a power of a mod for a beacon, for example "no hostile spawns". The beacon screen shows the functions as powers, next to the vanilla powers (Speed, Haste, Resistance, Jump Boost, Strength, Regeneration). The code and the API use the name "function".
+- **Slot**: a function is a primary power or a secondary power. The mod that registers the function selects its slot.
 - **Area**: the space where the functions and the vanilla powers of a beacon have an effect. A beacon has one area.
 
 ## Functions
@@ -18,14 +19,20 @@ The mod has the API for other mods, the area of a beacon and the command for the
 ### Rules for all functions
 
 - A beacon has one function at a time, or no function.
-- The function of a beacon is an addition to the vanilla powers. The beacon keeps its vanilla powers. The vanilla powers use the area of the beacon (see [Area](#area)).
+- A function has a slot (primary or secondary) and a minimum pyramid level. The functions of SafeHaven are primary powers with the minimum level 1.
+- The selection rule starts from the vanilla rule: a beacon has one primary power, and at the pyramid level 4 one secondary power. The class `PowerSelectionRule` has the rule:
+  - A primary function takes the place of the vanilla primary power. For example, a beacon with "no hostile spawns" has no Speed, Haste, Resistance, Jump Boost or Strength, and no "primary power II". Regeneration stays available as the secondary power at level 4.
+  - A secondary function takes the place of the vanilla secondary power (Regeneration or "primary power II"). It needs the pyramid level 4.
+  - A beacon has one function at a time. The selection of a secondary function removes a primary function, and the reverse.
+  - A function needs its minimum pyramid level.
+- The vanilla powers use the area of the beacon (see [Area](#area)).
 - A beacon is **on** when these conditions are true: the pyramid level is 1 or more, no block stops the beam, and the beacon has fuel or a stock of the consumable.
 - Each other beacon is **off**: it has no beam, no vanilla powers, no function and no dome (see [Cost](#cost)).
 - A beacon that is off is silent. It plays no ambient sound, no activation sound and no deactivation sound.
 - A beacon plays the activation sound when it goes on, for example when a stock of the consumable turns it on. It plays the deactivation sound when it goes off: the pyramid is not complete, a block stops the beam, or the consumable ends.
 - A function is **active** when all these conditions are true:
   1. The beacon has a function.
-  2. The pyramid level is 1 or more.
+  2. The pyramid level is the minimum level of the function or more (level 4 for a secondary function).
   3. No block stops the beam.
   4. The beacon has fuel or a stock of the consumable (see [Cost](#cost)).
 - A beacon with no active function has no effect of SafeHaven.
@@ -107,23 +114,17 @@ The mod has the API for other mods, the area of a beacon and the command for the
   - `/safehaven function clear <position>` removes the function.
   - `/safehaven function get <position>` shows the function and its state.
 - The player selects the function in the beacon screen:
-  - The beacon screen is the vanilla beacon screen with more parts. The vanilla parts keep their positions and their rules. They are the power buttons, the payment slot, the buttons "Done" and "Cancel", and the inventory.
-  - The panel is 316 x 219 pixels. It is the vanilla panel (230 x 219) with a third dark section, "Function", at the right of "Secondary Power". The panel uses the vanilla texture of the beacon screen.
-  - The panel fits in 320 x 240 scaled pixels, the smallest GUI area of the game. Thus it fits at each GUI scale, also in a window of 854 x 480 pixels. A unit test checks the layout (`BeaconPanelLayout`).
-  - The section "Function" has buttons with the look of the vanilla power buttons. It has 3 columns and 3 rows, on the rows of the primary powers. Each button shows the icon of a function, and its tooltip gives the name. The first button ("No function") removes the function.
-  - The buttons show the functions of the registry, sorted by id. With more than 9 entries, two page buttons show at the right of the button "Cancel".
-  - A click on a function selects it at once. The function needs no payment and does not use the button "Done". A new selection replaces the current function. The server checks the selection. The button of the current function shows as selected.
-  - The stock slot is in the grey area at the right of the inventory. At its right, two lines show the stock in game days and the cost of one item. Their tooltip gives the full cost.
-  - Under the stock slot, one line shows the state: active, not active, no function, or off with no stock. The tooltip gives the full sentence.
-  - A beacon can have a pyramid and a free beam, but no fuel and no stock. Then the state line tells in red that the beacon is off.
-  - For the function "loaded chunks", three more lines show the chunks:
-    - the chunks that the beacon loads, and the chunks of its area
-    - the chunks that all the beacons of the server load, and the limit of the server
-    - the chunks that the beacons of the owner load, and the limit for each player
-  - The screen shows the first chunk line in red when a limit gives the beacon fewer chunks than its area. It shows the owner line in red when the owner has no free capacity. For a beacon with no known owner, the owner line tells that the owner is unknown.
-  - A text that is wider than the panel ends with "...". Its tooltip gives the full text.
-  - The bounds of the screen contain all its parts. Item list mods such as JEI use these bounds, so they need no exclusion area. The mod has no JEI plugin and no JEI dependency.
-  - The beacon menu of the game has the parts of the mod. The stock slot comes after the slots of the inventory (index 37). The data slots of the mod come after the vanilla data slots. A shift click moves a consumable into the stock slot, and the stock back to the inventory. Other items follow the vanilla rule.
+  - The beacon screen is the vanilla beacon screen. The functions show as power buttons in the vanilla sections, after the vanilla powers. The primary functions are in "Primary Power". The secondary functions are in "Secondary Power".
+  - "Primary Power" is wider than in vanilla. The primary functions are in columns of 3 buttons, on the rows of the vanilla primary powers, sorted by id. The section has 3 columns at most (9 functions). "Secondary Power" shows up to 4 secondary functions on a row under the vanilla secondary powers.
+  - The panel is the vanilla panel (230 x 219 pixels) with 40 more columns. More than 6 primary functions need more columns (295 pixels for 9). It fits in 320 x 240 scaled pixels, the smallest GUI area of the game. Thus it fits at each GUI scale, also in a window of 854 x 480 pixels. Unit tests check the layout for 0 to 12 functions (`BeaconPanelLayout`).
+  - The tooltip of a function button gives its name and its pyramid level. Under this level, the button is not active, as a vanilla power button.
+  - The player selects the powers, then clicks "Done". "Done" needs no payment: the stock of the consumable is the cost. The server applies the vanilla powers and the function together. It uses the selection rule (see [Rules for all functions](#rules-for-all-functions)). The server refuses a power under its pyramid level.
+  - The row of the vanilla payment items is the consumable row. It shows the icons of the first 3 consumables of the tag `safehaven:beacon_consumables`. Their tooltip gives all the consumables. The stock slot is in place of the payment slot.
+  - Three lines in the consumable row show the stock in game days, the cost of one item and the state. The state is active, not active, no function, or off with no stock. With "loaded chunks", the state line also gives the chunks that the beacon loads and the chunks of its area. Their tooltips give the full sentences, the chunks of the server and the chunks of the owner.
+  - The screen shows the stock line in red when the stock is low or empty. It shows the state line in red when the beacon is off or the function is not active. It also uses red when a limit gives the beacon fewer chunks than its area.
+  - A text that is wider than its space ends with "...". Its tooltip gives the full text.
+  - The bounds of the screen contain all its parts. Item list mods such as JEI and inventory sort buttons use these bounds, so they need no exclusion area. The mod has no JEI plugin and no JEI dependency.
+  - The beacon menu of the game has the parts of the mod. The stock slot is the slot 0, in place of the payment slot. The slots 1 to 36 are the inventory. The data slots of the mod come after the vanilla data slots. A shift click moves a consumable into the stock slot, and the stock back to the inventory. Other items follow the vanilla rule.
   - The mod shows its screen in place of the vanilla beacon screen. A screen of another mod that extends the vanilla beacon screen stays.
 - The beacon saves its function. A beacon that a player breaks loses its function.
 
@@ -177,7 +178,7 @@ Some worlds save the data of the mod with the namespace `beaconhold`. The mod re
 The API is for other mods. [api.md](api.md) gives the dependency and examples. For example, Folkhold Events can protect the blocks near a beacon from storms and earthquakes.
 
 - The API is in the package `io.github.nicolasgoyon.safehaven.api`. Each public class has Javadoc.
-- **Registry**: a NeoForge registry of beacon functions (`safehaven:beacon_function`). Another mod registers its functions with a `DeferredRegister`. A function has an id, a name (a translation key from the id) and an icon.
+- **Registry**: a NeoForge registry of beacon functions (`safehaven:beacon_function`). Another mod registers its functions with a `DeferredRegister`. A function has an id, a name (a translation key from the id), an icon, a slot (primary or secondary) and a minimum pyramid level. The server behaviour of a function is in its mod: the mod uses the queries and the events.
 - **Queries** (on the server thread):
   - the active beacons that cover a position with a given function,
   - "is a position in the area of an active beacon with a given function",

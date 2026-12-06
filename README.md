@@ -12,8 +12,9 @@ NeoForge mod: more functions for the beacon (no hostile spawns, loaded chunks) a
 
 ## Features
 
-A beacon keeps its vanilla powers and can have one function of the mod at a time. The player selects the function in the beacon screen. The section "Function" is next to "Primary Power" and "Secondary Power". The stock slot of the consumable is at the right of the inventory. All the parts are inside the beacon screen, so item list mods such as JEI do not cover them.
+A beacon can have one function of the mod at a time. The functions are beacon powers: the beacon screen shows them in "Primary Power" and "Secondary Power", after the vanilla powers. The player selects the powers and clicks "Done", with no payment. The row of the payment items shows the consumables and the stock slot, with the stock, the cost and the state. All the parts are inside the beacon screen, so item list mods such as JEI and sort buttons do not cover them.
 
+- **Selection rule**: the functions of the mod are beacon powers. A beacon has one primary power and, at pyramid level 4, one secondary power, as in vanilla. The functions of SafeHaven are primary powers. Thus a beacon with "no hostile spawns" has no Speed, Haste, Resistance, Jump Boost or Strength. Regeneration stays available as the secondary power. A beacon has one function of a mod at a time.
 - **Consumable**: a beacon is on only with a stock of the consumable. The consumable is amethyst shard, prismarine crystals or nether quartz. One stack lasts 10 game days. With no stock, the beacon is off: no beam, no vanilla powers, no function and no dome.
 - **Hoppers**: a hopper fills the stock from all the sides of the beacon. A comparator gives a signal from the level of the stock.
 - **One area**: the functions, the vanilla powers and the dome use one area. The area is a vertical column from the bottom to the top of the world. Its radius is 20, 38, 57 or 75 blocks for the pyramid levels 1 to 4.
@@ -29,7 +30,7 @@ The full rules are in [docs/design.md](docs/design.md).
 
 ## API
 
-Other mods can register their own beacon functions. They can ask if a position is in the area of an active beacon. They also get an event when a function starts or stops. The dependency and examples are in [docs/api.md](docs/api.md).
+Other mods can register their own beacon functions, as primary or secondary powers with a minimum pyramid level. They can ask if a position is in the area of an active beacon. They also get an event when a function starts or stops. The dependency and examples are in [docs/api.md](docs/api.md).
 
 ## Contribute
 

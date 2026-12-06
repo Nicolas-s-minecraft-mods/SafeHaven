@@ -39,7 +39,7 @@ With an optional dependency, call the API only when `ModList.get().isLoaded("saf
 
 ## Register a function
 
-A beacon has one function at a time. The function is an addition to the vanilla powers of the beacon.
+A function is a power of a mod for the beacon. A beacon has one function at a time. The beacon screen shows the function as a power button in the section of its slot, after the vanilla powers.
 
 ```java
 public final class ExampleFunctions {
@@ -47,14 +47,33 @@ public final class ExampleFunctions {
             DeferredRegister.create(SafeHavenApi.FUNCTION_REGISTRY_KEY, "examplemod");
 
     public static final DeferredHolder<BeaconFunction, BeaconFunction> STORM_SHIELD = FUNCTIONS.register(
-            "storm_shield", () -> BeaconFunction.builder().icon(() -> Items.LIGHTNING_ROD).build());
+            "storm_shield",
+            () -> BeaconFunction.builder()
+                    .icon(() -> Items.LIGHTNING_ROD)
+                    .slot(PowerSlot.SECONDARY)
+                    .minPyramidLevel(4)
+                    .build());
 }
 
 // In the constructor of your mod:
 ExampleFunctions.FUNCTIONS.register(modEventBus);
 ```
 
-The clients show the area of an active beacon as an energy dome. For a function that does not use the area of the beacon, call `showsArea(false)` on the builder. Then a beacon with this function shows no dome.
+The builder has these values:
+
+| Method | Default | Description |
+|---|---|---|
+| `icon(Supplier<ItemLike>)` | beacon | The icon of the power button. |
+| `slot(PowerSlot)` | `PRIMARY` | `PRIMARY`: the function takes the place of the vanilla primary power. `SECONDARY`: the function takes the place of the vanilla secondary power, at the pyramid level 4. |
+| `minPyramidLevel(int)` | 1 | The function is active only at this pyramid level or higher, from 1 to 4. |
+| `showsArea(boolean)` | true | False: a beacon with this function shows no energy dome. |
+
+The selection rule:
+
+- A beacon has one primary power and, at the pyramid level 4, one secondary power, as in vanilla.
+- A primary function takes the place of the vanilla primary power: no Speed, Haste, Resistance, Jump Boost or Strength, and no "primary power II". Regeneration stays available as the secondary power.
+- A secondary function takes the place of Regeneration and of "primary power II".
+- A beacon has one function at a time.
 
 Add the name of the function to the language files of your mod. The key is `beacon_function.<namespace>.<path>`:
 
@@ -63,6 +82,8 @@ Add the name of the function to the language files of your mod. The key is `beac
   "beacon_function.examplemod.storm_shield": "Storm shield"
 }
 ```
+
+The server behaviour of the function is in your mod. Use the queries and the events below: for example, start your effect on `BeaconFunctionEvent.Start` and ask `isCovered` before an action in the world.
 
 ## Ask if a beacon covers a position
 
@@ -91,7 +112,7 @@ The server options set the radii. A change of the options changes the areas at o
 A function is active when all these conditions are true:
 
 - The beacon has the function.
-- The pyramid level is 1 or more.
+- The pyramid level is the minimum level of the function or more (level 4 for a secondary function).
 - No block stops the beam.
 - The beacon has fuel or a stock of the consumable.
 

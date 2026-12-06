@@ -1,5 +1,7 @@
 package io.github.nicolasgoyon.safehaven.client.screen;
 
+import io.github.nicolasgoyon.safehaven.menu.BeaconPanelLayout;
+import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -26,13 +28,23 @@ public final class BeaconStyleButton extends AbstractButton {
     private static final int TEXT_COLOR = 0xE0E0E0;
 
     private final ItemStack icon;
+    @Nullable
+    private final ResourceLocation sprite;
     private final Component text;
     private final Runnable action;
     private boolean selected;
 
-    private BeaconStyleButton(int x, int y, Component message, ItemStack icon, Component text, Runnable action) {
+    private BeaconStyleButton(
+            int x,
+            int y,
+            Component message,
+            ItemStack icon,
+            @Nullable ResourceLocation sprite,
+            Component text,
+            Runnable action) {
         super(x, y, BeaconPanelLayout.BUTTON_SIZE, BeaconPanelLayout.BUTTON_SIZE, message);
         this.icon = icon;
+        this.sprite = sprite;
         this.text = text;
         this.action = action;
         setTooltip(Tooltip.create(message));
@@ -49,7 +61,7 @@ public final class BeaconStyleButton extends AbstractButton {
      * @return the button
      */
     public static BeaconStyleButton withIcon(int x, int y, Component message, ItemStack icon, Runnable action) {
-        return new BeaconStyleButton(x, y, message, icon, Component.empty(), action);
+        return new BeaconStyleButton(x, y, message, icon, null, Component.empty(), action);
     }
 
     /**
@@ -63,7 +75,22 @@ public final class BeaconStyleButton extends AbstractButton {
      * @return the button
      */
     public static BeaconStyleButton withText(int x, int y, Component message, Component text, Runnable action) {
-        return new BeaconStyleButton(x, y, message, ItemStack.EMPTY, text, action);
+        return new BeaconStyleButton(x, y, message, ItemStack.EMPTY, null, text, action);
+    }
+
+    /**
+     * Makes a button with a sprite of 18 x 18 pixels, for example the vanilla sprite of the button "Done".
+     *
+     * @param x the horizontal position on the screen
+     * @param y the vertical position on the screen
+     * @param message the name of the button: the tooltip and the narration
+     * @param sprite the sprite
+     * @param action the action of a click
+     * @return the button
+     */
+    public static BeaconStyleButton withSprite(
+            int x, int y, Component message, ResourceLocation sprite, Runnable action) {
+        return new BeaconStyleButton(x, y, message, ItemStack.EMPTY, sprite, Component.empty(), action);
     }
 
     /**
@@ -104,18 +131,20 @@ public final class BeaconStyleButton extends AbstractButton {
 
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        ResourceLocation sprite;
+        ResourceLocation background;
         if (!active) {
-            sprite = DISABLED;
+            background = DISABLED;
         } else if (selected) {
-            sprite = SELECTED;
+            background = SELECTED;
         } else if (isHoveredOrFocused()) {
-            sprite = HIGHLIGHTED;
+            background = HIGHLIGHTED;
         } else {
-            sprite = BUTTON;
+            background = BUTTON;
         }
-        graphics.blitSprite(sprite, getX(), getY(), width, height);
-        if (!icon.isEmpty()) {
+        graphics.blitSprite(background, getX(), getY(), width, height);
+        if (sprite != null) {
+            graphics.blitSprite(sprite, getX() + 2, getY() + 2, 18, 18);
+        } else if (!icon.isEmpty()) {
             graphics.renderItem(icon, getX() + 3, getY() + 3);
         } else {
             var font = Minecraft.getInstance().font;

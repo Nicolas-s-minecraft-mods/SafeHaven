@@ -104,7 +104,11 @@ public final class BeaconTracker {
         }
         BeaconRecord after = current
                 .map(function -> new BeaconRecord(
-                        pos, pyramidLevel, active, function.location(), BeaconOwner.get(beacon)))
+                        pos,
+                        pyramidLevel,
+                        active && levelAllows(function, pyramidLevel),
+                        function.location(),
+                        BeaconOwner.get(beacon)))
                 .orElse(null);
         apply(level, data, pos, before, after);
     }
@@ -287,5 +291,17 @@ public final class BeaconTracker {
             BeamBeacons.update(level, beacon);
         }
         return true;
+    }
+
+    /**
+     * Tells if the pyramid level of a beacon is high enough for a power of a mod (see {@link PowerSelectionRule}).
+     *
+     * @param function the power
+     * @param pyramidLevel the pyramid level of the beacon
+     * @return true if the power can be active at this level. An unknown power gives false.
+     */
+    public static boolean levelAllows(ResourceKey<BeaconFunction> function, int pyramidLevel) {
+        BeaconFunction power = ModRegistries.FUNCTIONS.get(function);
+        return power != null && PowerSelectionRule.isAvailable(power.slot(), power.minPyramidLevel(), pyramidLevel);
     }
 }

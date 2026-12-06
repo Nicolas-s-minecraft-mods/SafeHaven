@@ -2,6 +2,7 @@ package io.github.nicolasgoyon.safehaven.mixin;
 
 import io.github.nicolasgoyon.safehaven.beacon.BeaconPower;
 import io.github.nicolasgoyon.safehaven.beacon.PowerRules;
+import io.github.nicolasgoyon.safehaven.beacon.PowerSelectionRule;
 import io.github.nicolasgoyon.safehaven.beacon.VanillaPowerArea;
 import io.github.nicolasgoyon.safehaven.config.SafeHavenConfig;
 import java.util.List;
@@ -9,14 +10,17 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Changes the vanilla powers of a beacon:
@@ -27,6 +31,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  *       {@code area.vanillaPowersUseArea} turns this rule off.
  *   <li>Each power has a bonus to its level (server option {@code vanillaPowers.levelBonus}). With the server option
  *       {@code cost.consumableRequired} off, the powers get no bonus.
+ *   <li>A beacon with no vanilla primary power (its primary power is a power of a mod) gives its vanilla secondary
+ *       power at the pyramid level 4 (see {@link PowerSelectionRule}).
  * </ul>
  */
 // Mixin calls these methods. Their parameters are the parameters of the changed call, then the parameters of
@@ -69,5 +75,30 @@ public abstract class BeaconPowersMixin {
                 amplifier,
                 PowerRules.levelBonus(
                         SafeHavenConfig.SERVER.consumableRequired(), SafeHavenConfig.SERVER.levelBonus()));
+    }
+
+    /** Gives the vanilla secondary power when the primary power is a power of a mod. */
+    @Inject(method = "applyEffects", at = @At("HEAD"))
+    private static void safehaven$secondaryWithNoPrimary(
+            Level level,
+            BlockPos pos,
+            int beaconLevel,
+            @Nullable Holder<MobEffect> primaryEffect,
+            @Nullable Holder<MobEffect> secondaryEffect,
+            CallbackInfo info) {
+        if (level.isClientSide
+                || primaryEffect != null
+                || secondaryEffect == null
+                || beaconLevel < PowerSelectionRule.SECONDARY_LEVEL) {
+            return;
+        }
+        AABB box = new AABB(pos).inflate(beaconLevel * 10.0 + 10.0).expandTowards(0.0, level.getHeight(), 0.0);
+        List<Player> players =
+                safehaven$playersInArea(level, Player.class, box, level, pos, beaconLevel, null, secondaryEffect);
+        int duration = (9 + beaconLevel * 2) * 20;
+        int amplifier = safehaven$levelBonus(0);
+        for (Player player : players) {
+            player.addEffect(new MobEffectInstance(secondaryEffect, duration, amplifier, true, true));
+        }
     }
 }

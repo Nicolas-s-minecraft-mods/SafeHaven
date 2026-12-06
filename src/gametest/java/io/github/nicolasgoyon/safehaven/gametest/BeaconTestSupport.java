@@ -23,7 +23,7 @@ final class BeaconTestSupport {
      * Builds a pyramid of iron blocks and a beacon on it, with a stock of 64 amethyst shards.
      *
      * @param helper the helper of the test
-     * @param pyramidLevel the pyramid level, from 0 to 2
+     * @param pyramidLevel the pyramid level, from 0 to 4. The layers 3 and 4 go out of the template.
      * @return the absolute position of the beacon
      */
     static BlockPos buildBeacon(GameTestHelper helper, int pyramidLevel) {
@@ -36,7 +36,7 @@ final class BeaconTestSupport {
      * Builds a pyramid of iron blocks and a beacon on it, with no stock.
      *
      * @param helper the helper of the test
-     * @param pyramidLevel the pyramid level, from 0 to 2
+     * @param pyramidLevel the pyramid level, from 0 to 4. The layers 3 and 4 go out of the template.
      * @return the absolute position of the beacon
      */
     static BlockPos buildBeaconWithNoStock(GameTestHelper helper, int pyramidLevel) {
@@ -82,12 +82,26 @@ final class BeaconTestSupport {
      * Adds one layer of iron blocks under the beacon.
      *
      * @param helper the helper of the test
-     * @param layer the layer, from 1 (under the beacon) to 2
+     * @param layer the layer, from 1 (under the beacon) to 4. The layers 3 and 4 go out of the template.
      */
     static void addLayer(GameTestHelper helper, int layer) {
         for (int x = -layer; x <= layer; x++) {
             for (int z = -layer; z <= layer; z++) {
                 helper.setBlock(BEACON.offset(x, -layer, z), Blocks.IRON_BLOCK);
+            }
+        }
+    }
+
+    /** Removes the layers 3 and 4 of the pyramid: they are out of the template, so the next test does not clear them. */
+    private static void removePyramidBelowTheTemplate(GameTestHelper helper) {
+        for (int layer = 3; layer <= 4; layer++) {
+            for (int x = -layer; x <= layer; x++) {
+                for (int z = -layer; z <= layer; z++) {
+                    BlockPos pos = BEACON.offset(x, -layer, z);
+                    if (helper.getBlockState(pos).is(Blocks.IRON_BLOCK)) {
+                        helper.setBlock(pos, Blocks.AIR);
+                    }
+                }
             }
         }
     }
@@ -98,6 +112,7 @@ final class BeaconTestSupport {
      * @param helper the helper of the test
      */
     static void removeBeacon(GameTestHelper helper) {
+        removePyramidBelowTheTemplate(helper);
         SafeHavenApi.setFunction(helper.getLevel(), helper.absolutePos(BEACON), null);
         if (helper.getLevel().getBlockEntity(helper.absolutePos(BEACON)) instanceof BeaconBlockEntity) {
             setStock(helper, ItemStack.EMPTY);
