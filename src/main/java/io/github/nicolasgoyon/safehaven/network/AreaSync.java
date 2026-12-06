@@ -8,6 +8,8 @@ import io.github.nicolasgoyon.safehaven.beacon.DomeRules;
 import io.github.nicolasgoyon.safehaven.config.SafeHavenConfig;
 import io.github.nicolasgoyon.safehaven.registry.ModRegistries;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2IntMaps;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -20,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
@@ -39,6 +42,15 @@ public final class AreaSync {
 
     /** The last list that the server sent to each player. The server thread uses this map. */
     private static final Map<ServerPlayer, List<AreaSyncPayload.Area>> SENT = new WeakHashMap<>();
+
+    /**
+     * The last known color of the beam of each beacon in the list of each dimension. Thus a beacon in a chunk that is
+     * not loaded keeps the color of its beam.
+     */
+    private static final Map<ServerLevel, Long2IntMap> BEAM_COLORS = new WeakHashMap<>();
+
+    /** An empty map of colors. */
+    private static final Long2IntMap EMPTY_COLORS = Long2IntMaps.EMPTY_MAP;
 
     private AreaSync() {
     }
@@ -117,11 +129,16 @@ public final class AreaSync {
      * @return all the areas of the dimension
      */
     public static List<AreaSyncPayload.Area> areas(ServerLevel level) {
+        Long2IntMap knownColors = BEAM_COLORS.getOrDefault(level, EMPTY_COLORS);
+        Long2IntMap colors = new Long2IntOpenHashMap();
         Map<BlockPos, AreaSyncPayload.Area> result = new LinkedHashMap<>();
         for (ActiveBeacon beacon : BeaconTracker.activeBeacons(level)) {
             BeaconFunction function = ModRegistries.FUNCTIONS.get(beacon.function());
             if (function != null && function.showsArea()) {
-                result.put(beacon.pos(), new AreaSyncPayload.Area(beacon.pos(), beacon.area().radius()));
+                result.put(
+                        beacon.pos(),
+                        new AreaSyncPayload.Area(
+                                beacon.pos(), beacon.area().radius(), beamColor(level, beacon.pos(), knownColors, colors)));
             }
         }
         Long2IntMap beams = BeamBeacons.of(level);
@@ -130,9 +147,31 @@ public final class AreaSync {
         for (long packed : positions) {
             BlockPos pos = BlockPos.of(packed);
             int radius = SafeHavenConfig.SERVER.radius(beams.get(packed));
-            result.putIfAbsent(pos, new AreaSyncPayload.Area(pos, radius));
+            if (!result.containsKey(pos)) {
+                result.put(pos, new AreaSyncPayload.Area(pos, radius, beamColor(level, pos, knownColors, colors)));
+            }
         }
+        BEAM_COLORS.put(level, colors);
         return new ArrayList<>(result.values());
+    }
+
+    /**
+     * Gives the color of the top of the beam of a beacon, and keeps it in {@code colors}. The method does not load the
+     * chunk. When the chunk is not loaded, the method gives the last known color.
+     *
+     * @return the color in the format 0xRRGGBB. White when the color is not known or the beacon has no beam.
+     */
+    private static int beamColor(ServerLevel level, BlockPos pos, Long2IntMap knownColors, Long2IntMap colors) {
+        long packed = pos.asLong();
+        int color = knownColors.containsKey(packed) ? knownColors.get(packed) : AreaSyncPayload.Area.WHITE;
+        if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof BeaconBlockEntity beacon) {
+            List<BeaconBlockEntity.BeaconBeamSection> sections = beacon.getBeamSections();
+            if (!sections.isEmpty()) {
+                color = sections.get(sections.size() - 1).getColor() & AreaSyncPayload.Area.WHITE;
+            }
+        }
+        colors.put(packed, color);
+        return color;
     }
 
     /**

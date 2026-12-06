@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * The rule that tells which areas the server sends to a player. The server sends the areas whose edge is near the
- * player: the server option {@code dome.farDistance} gives the distance. Thus the client shows the hemisphere domes of
+ * player: the server option {@code dome.farDistance} gives the distance. Thus the client shows the far domes of
  * far beacons, out of its render distance. This class uses no class of the game, except the data of the payload.
  */
 public final class AreaVisibility {

@@ -192,7 +192,7 @@ The API is for other mods. [api.md](api.md) gives the dependency and examples. F
 
 ## Visual
 
-- The area of a beacon shows as a light energy dome. Near the beacon, the dome is a cylinder on the edge of the area. The cylinder has a vertical veil, a ring of light on the ground and particles. From far, the dome is also a hemisphere with a bright rim.
+- The area of a beacon shows as a light energy dome. Near the beacon, the dome is a cylinder on the edge of the area. The cylinder has a vertical veil, a ring of light on the ground and particles. From far, the dome is also a cupola with a bright rim.
 - A beacon shows the dome when one of these conditions is true:
   - The beacon has an active function, and the function shows its area.
   - The beacon is loaded and on (see [Rules for all functions](#rules-for-all-functions)).
@@ -201,18 +201,26 @@ The API is for other mods. [api.md](api.md) gives the dependency and examples. F
 - Near the edge, the veil fades out. The dome shows a ring of light on the ground, with particles. It is not a wall, and the player sees through it.
 - The veil fades with the distance. At 256 blocks from the edge, the client does not show the dome.
 - In a cave, more than 6 blocks under the ground, the ring is at the level of the feet of the player.
-- The hemisphere has its centre at the beacon and the radius of the area. Its surface is almost transparent. Its rim is bright and almost white: the light of a vertex comes from the angle between the view direction and the surface. Thus from far, the player sees a thin arc of light above the area.
-- The hemisphere fades in with the horizontal distance from the player to the edge of the area. It has no light at 24 blocks or less, and inside the area. It has its full light at 128 blocks or more. The fade is smooth. Thus near the beacon, the cylinder shows the edge, and the hemisphere does not cover the sky.
-- The hemisphere uses the color of the veil. The default opacities are 3 % for its surface and 85 % for its rim.
-- The client draws at most 16 hemispheres in a frame: the nearest. The mesh of a hemisphere has 2304 vertices (48 segments, 12 rings). The client makes the mesh one time.
+- The cupola is a shallow spherical cap that floats in the sky above the area, like a lid. Its centre is on the vertical axis of the beacon, and the beam goes through it. The cap is an open surface: it has no base.
+- The rim circle of the cupola is above the beacon. Its height is 100 % of the radius of the area (client option `dome.elevation`), and 48 blocks at least. Thus the cupola of a small area is also high in the sky.
+- The radius of the rim circle is 150 % of the radius of the area (client option `dome.width`). Thus the cupola is wider than the area.
+- The height of the cap is 25 % of the diameter of its sphere (client option `dome.capHeight`, from 5 to 50 %). 50 % gives a half sphere. For a cap of height `h = 2kR` and of rim radius `a`, the radius of the sphere is `R = a / (2 sqrt(k (1 - k)))`. With `k = 0.25`, `R = a / sqrt(0.75)`.
+- The surface of the cupola is almost transparent. Its arc is bright and almost white: the light of a vertex comes from the angle between the view direction and the surface. Thus from far, the player sees a thin arc of light high above the area.
+- The band of the cupola near its rim (35 % of the height of the cap) fades in from the rim. Thus the ends of the arc dissolve in the sky, and the cupola has no visible base line.
+- The cupola fades in with the horizontal distance from the player to the edge of the area. It has no light at 24 blocks or less, and inside the area. It has its full light at 128 blocks or more. The fade is smooth. Thus near the beacon, the cylinder shows the edge, and the cupola does not cover the sky.
+- The cupola uses the color of the veil. The default opacities are 3 % for its surface and 85 % for its rim.
+- The client draws at most 16 cupolas in a frame: the nearest. The mesh of a cupola has 2304 vertices (48 segments, 12 rings). The client makes the mesh again only when the option `dome.capHeight` changes.
 - The client draws the domes after the particles, with the vanilla shader `position_color`. The domes do not write to the depth buffer. The terrain in front of a dome hides it.
-- A dome behind the far plane of the projection does not show. Thus the client moves such a hemisphere toward the camera and makes it smaller by the same factor. The hemisphere keeps its angular size.
+- A dome behind the far plane of the projection does not show. Thus the client moves such a cupola toward the camera and makes it smaller by the same factor. The cupola keeps its angular size.
 - The default color of the dome is a light cyan (`#9EE8FF`). Client options set the color and the maximum opacity of the veil and of the ring. The default maximum opacities are 12 % for the veil and 50 % for the ring. An opacity of 0 hides the veil or the ring.
 - Each function of the mod shows its area. A function of another mod can show no area (see [api.md](api.md)).
 - The server sends to each player only the areas near the player. The edge of such an area is at 576 blocks or less from the player (horizontal distance). This distance is the server option `dome.farDistance` (default 512 blocks, from 256 to 2048) and a margin of 64 blocks for the movement of the player.
-- The client draws the domes from this list, not from the block entities. Thus the hemisphere of a far beacon shows out of the render distance of the client, when its chunk is not loaded on the client.
+- The client draws the domes from this list, not from the block entities. Thus the cupola of a far beacon shows out of the render distance of the client, when its chunk is not loaded on the client.
 - A beacon with a function keeps its record when its chunk is not loaded on the server. Thus its dome stays in the list. A beacon with no function is in the list only when its chunk is loaded on the server.
-- The client option `dome.farDistance` (default 512 blocks) limits the distance of the hemisphere on the client. The hemisphere fades out smoothly in the last 15 % of this distance.
+- The client option `dome.farDistance` (default 512 blocks) limits the distance of the cupola on the client. The cupola fades out smoothly in the last 15 % of this distance.
+- The vanilla beam shows only in the render distance of the client. Out of the render distance, the client draws a thin far beam for each cupola that it draws. The far beam starts 1 block above the beacon and is 2048 blocks high, as the vanilla beam.
+- The far beam has the color of the top of the vanilla beam. The server sends this color in the list of areas. When the chunk of the beacon is not loaded, the server sends the last color that it knows, else white.
+- The far beam fades in over the last 24 blocks of the render distance, and fades out as the cupola at the far distance of the client. Its width grows with the distance (0.3 % of the distance, 0.4 blocks at least), so that it keeps about the same width on the screen. A glow 3 times wider is around it. The client option `dome.farBeam` turns it off.
 - Each second, and at the end of a tick in which an area starts or stops, the server calculates the areas near each player. It sends the list to a player only when the list changes.
 - A player also gets the areas when the player joins the server, enters a dimension or respawns.
 - The client option `dome.enabled` turns the dome off.
@@ -247,6 +255,9 @@ A change of the server options applies at once to the active beacons. The server
 | `dome.fadeStart`, `dome.fadeEnd` | client | 24, 128 (blocks from the edge) | #84 |
 | `dome.farDistance` | server | 512 (blocks from the edge) | #85 |
 | `dome.farDistance` | client | 512 (blocks from the edge) | #85 |
+| `dome.capHeight` | client | 25 (percent of the diameter of the sphere) | #89 |
+| `dome.elevation`, `dome.width` | client | 100, 150 (percent of the radius of the area) | #89 |
+| `dome.farBeam` | client | on | #91 |
 | `warnings.lowStock` | client | on | #30 |
 
 ## Open questions

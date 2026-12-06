@@ -1,20 +1,24 @@
 package io.github.nicolasgoyon.safehaven.client.dome;
 
 /**
- * The rules of the hemisphere dome: the visual of an area from far. This class uses no class of the game.
+ * The rules of the far dome: the visual of an area from far. This class uses no class of the game.
  *
- * <p>The dome is a hemisphere. Its centre is the beacon, and its radius is the radius of the area. The surface is
- * almost transparent. The rim is bright: a vertex gets more light when the view direction is almost parallel to the
- * surface. Thus from far, the player sees a thin arc of light above the area. Near the edge and inside the area, the
- * dome has no light, and the vertical veil and the ring show the edge (see {@link DomeGeometry}).
+ * <p>The far dome is a cupola: a shallow spherical cap that floats in the sky above the area, like a lid. Its centre
+ * is on the vertical axis of the beacon. Its rim circle is above the beacon (client option {@code dome.elevation}),
+ * and is wider than the area (client option {@code dome.width}). The height of the cap is a fraction of the diameter
+ * of its sphere (client option {@code dome.capHeight}). The cap is an open surface. The surface is almost transparent.
+ * The arc is bright: a vertex gets more light when the view direction is almost parallel to the surface. Thus from
+ * far, the player sees a thin arc of light high above the area. The band of the cap near its rim fades out, so that
+ * the ends of the arc dissolve in the sky. Near the edge and inside the area, the dome has no light, and the vertical
+ * veil and the ring show the edge (see {@link DomeGeometry}).
  *
- * <p>The mesh is a fixed list of quads on a hemisphere of radius 1. The client scales and moves it for each dome.
+ * <p>The mesh is a fixed list of quads on a cap of a sphere of radius 1. The client scales and moves it for each dome.
  */
 public final class DomeShell {
     /** The number of segments around the vertical axis. */
     public static final int SEGMENTS = 48;
 
-    /** The number of rings from the horizon to the top. */
+    /** The number of rings from the base to the top. */
     public static final int RINGS = 12;
 
     /** The number of vertices of the mesh: 4 for each quad. */
@@ -32,6 +36,36 @@ public final class DomeShell {
     /** The default opacity of the rim of the dome, in percent. */
     public static final int DEFAULT_RIM_BRIGHTNESS = 85;
 
+    /** The default height of the cap, in percent of the diameter of its sphere. */
+    public static final int DEFAULT_CAP_HEIGHT = 25;
+
+    /** The minimum height of the cap, in percent of the diameter of its sphere. */
+    public static final int MIN_CAP_HEIGHT = 5;
+
+    /** The maximum height of the cap, in percent of the diameter of its sphere. 50 gives a hemisphere. */
+    public static final int MAX_CAP_HEIGHT = 50;
+
+    /** The fraction of the height of the cap, from its rim, where the cap fades in. */
+    static final double BASE_FADE_FRACTION = 0.35;
+
+    /** The default height of the rim of the cap above the beacon, in percent of the radius of the area. */
+    public static final int DEFAULT_ELEVATION = 100;
+
+    /** The maximum height of the rim of the cap above the beacon, in percent of the radius of the area. */
+    public static final int MAX_ELEVATION = 300;
+
+    /** The minimum height of the rim of the cap above the beacon, in blocks. */
+    public static final double MIN_ELEVATION_BLOCKS = 48.0;
+
+    /** The default radius of the rim of the cap, in percent of the radius of the area. */
+    public static final int DEFAULT_WIDTH = 150;
+
+    /** The minimum radius of the rim of the cap, in percent of the radius of the area. */
+    public static final int MIN_WIDTH = 50;
+
+    /** The maximum radius of the rim of the cap, in percent of the radius of the area. */
+    public static final int MAX_WIDTH = 300;
+
     /** The default horizontal distance in blocks from the edge of the area where the dome starts to fade in. */
     public static final int DEFAULT_FADE_START = 24;
 
@@ -47,62 +81,89 @@ public final class DomeShell {
     /** The fraction of the far plane distance that the farthest point of a dome can use. */
     static final double FAR_PLANE_FRACTION = 0.9;
 
-    /**
-     * The positions of the vertices on the hemisphere of radius 1: X, Y and Z for each vertex. A position is also the
-     * normal of the surface at this vertex. The vertices are in quads: 4 vertices for each quad.
-     */
-    private static final float[] UNIT = makeMesh();
+    /** The last cap that {@link #cap(int)} made. The client uses one value of the option at a time. */
+    private static Cap lastCap = new Cap(DEFAULT_CAP_HEIGHT);
 
     private DomeShell() {
     }
 
-    private static float[] makeMesh() {
-        float[] mesh = new float[VERTEX_COUNT * 3];
-        int i = 0;
-        for (int ring = 0; ring < RINGS; ring++) {
-            for (int segment = 0; segment < SEGMENTS; segment++) {
-                int[][] corners = {{segment, ring}, {segment + 1, ring}, {segment + 1, ring + 1}, {segment, ring + 1}};
-                for (int[] corner : corners) {
-                    double azimuth = 2.0 * Math.PI * (corner[0] % SEGMENTS) / SEGMENTS;
-                    double elevation = 0.5 * Math.PI * corner[1] / RINGS;
-                    double horizontal = Math.cos(elevation);
-                    mesh[i++] = (float) (horizontal * Math.cos(azimuth));
-                    mesh[i++] = (float) Math.sin(elevation);
-                    mesh[i++] = (float) (horizontal * Math.sin(azimuth));
-                }
-            }
+    /**
+     * Gives the mesh of the cap for a height. The method keeps the last mesh, and makes a new mesh only when the height
+     * changes.
+     *
+     * @param heightPercent the height of the cap, in percent of the diameter of its sphere
+     * @return the mesh
+     */
+    public static Cap cap(int heightPercent) {
+        int clamped = clampCapHeight(heightPercent);
+        Cap cap = lastCap;
+        if (cap.heightPercent() != clamped) {
+            cap = new Cap(clamped);
+            lastCap = cap;
         }
-        return mesh;
+        return cap;
+    }
+
+    private static int clampCapHeight(int heightPercent) {
+        return Math.max(MIN_CAP_HEIGHT, Math.min(MAX_CAP_HEIGHT, heightPercent));
     }
 
     /**
-     * Gives the X coordinate of a vertex of the hemisphere of radius 1.
+     * Gives the radius of the sphere of a cap. For a cap of height {@code h = 2 k R} and of base radius {@code a}, the
+     * radius of the sphere is {@code R = a / (2 sqrt(k (1 - k)))}. For {@code k = 0.25}, {@code R = a / sqrt(0.75)}.
      *
-     * @param vertex the index of the vertex, from 0 to {@link #VERTEX_COUNT} - 1
-     * @return the X coordinate, also the X part of the normal
+     * @param baseRadius the radius of the base circle of the cap
+     * @param heightPercent the height of the cap, in percent of the diameter of its sphere
+     * @return the radius of the sphere
      */
-    public static float unitX(int vertex) {
-        return UNIT[vertex * 3];
+    public static double sphereRadius(double baseRadius, int heightPercent) {
+        double k = clampCapHeight(heightPercent) / 100.0;
+        return baseRadius / (2.0 * Math.sqrt(k * (1.0 - k)));
     }
 
     /**
-     * Gives the Y coordinate of a vertex of the hemisphere of radius 1.
+     * Gives the depth of the centre of the sphere of a cap below the base of the cap.
      *
-     * @param vertex the index of the vertex, from 0 to {@link #VERTEX_COUNT} - 1
-     * @return the Y coordinate, from 0 to 1, also the Y part of the normal
+     * @param baseRadius the radius of the base circle of the cap
+     * @param heightPercent the height of the cap, in percent of the diameter of its sphere
+     * @return the depth, 0 for a hemisphere
      */
-    public static float unitY(int vertex) {
-        return UNIT[vertex * 3 + 1];
+    public static double centreDepth(double baseRadius, int heightPercent) {
+        double k = clampCapHeight(heightPercent) / 100.0;
+        return sphereRadius(baseRadius, heightPercent) * (1.0 - 2.0 * k);
     }
 
     /**
-     * Gives the Z coordinate of a vertex of the hemisphere of radius 1.
+     * Gives the height of the rim of the cap above the beacon.
      *
-     * @param vertex the index of the vertex, from 0 to {@link #VERTEX_COUNT} - 1
-     * @return the Z coordinate, also the Z part of the normal
+     * @param areaRadius the radius of the area
+     * @param elevationPercent the height in percent of the radius of the area
+     * @return the height in blocks, {@link #MIN_ELEVATION_BLOCKS} at least
      */
-    public static float unitZ(int vertex) {
-        return UNIT[vertex * 3 + 2];
+    public static double elevation(double areaRadius, int elevationPercent) {
+        double percent = Math.max(0, Math.min(MAX_ELEVATION, elevationPercent));
+        return Math.max(MIN_ELEVATION_BLOCKS, areaRadius * percent / 100.0);
+    }
+
+    /**
+     * Gives the radius of the rim of the cap.
+     *
+     * @param areaRadius the radius of the area
+     * @param widthPercent the radius in percent of the radius of the area
+     * @return the radius in blocks
+     */
+    public static double rimRadius(double areaRadius, int widthPercent) {
+        return areaRadius * Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, widthPercent)) / 100.0;
+    }
+
+    /**
+     * Gives the fade of the band of the cap near its rim. The fade is smooth.
+     *
+     * @param heightFraction the height of the vertex above the rim, as a fraction of the height of the cap
+     * @return 0 at the rim, 1 at {@link #BASE_FADE_FRACTION} of the height and higher
+     */
+    public static double baseFade(double heightFraction) {
+        return fade(heightFraction, 0.0, BASE_FADE_FRACTION);
     }
 
     /**
@@ -244,5 +305,98 @@ public final class DomeShell {
             selectedDistances[position] = distance;
         }
         return size;
+    }
+
+    /**
+     * The mesh of a cap on a sphere of radius 1, with the centre of the sphere at the origin. The vertices are in quads:
+     * 4 vertices for each quad. The position of a vertex is also the normal of the surface at this vertex.
+     */
+    public static final class Cap {
+        private final int heightPercent;
+        private final float[] positions = new float[VERTEX_COUNT * 3];
+        private final float[] heights = new float[VERTEX_COUNT];
+        private final float baseY;
+
+        Cap(int heightPercent) {
+            this.heightPercent = clampCapHeight(heightPercent);
+            double baseSine = 1.0 - 2.0 * (this.heightPercent / 100.0);
+            double baseElevation = Math.asin(baseSine);
+            this.baseY = (float) baseSine;
+            int i = 0;
+            for (int ring = 0; ring < RINGS; ring++) {
+                for (int segment = 0; segment < SEGMENTS; segment++) {
+                    int[][] corners = {{segment, ring}, {segment + 1, ring}, {segment + 1, ring + 1}, {segment, ring + 1}};
+                    for (int[] corner : corners) {
+                        double azimuth = 2.0 * Math.PI * (corner[0] % SEGMENTS) / SEGMENTS;
+                        double elevation = baseElevation + (0.5 * Math.PI - baseElevation) * corner[1] / RINGS;
+                        double horizontal = Math.cos(elevation);
+                        double y = Math.sin(elevation);
+                        heights[i] = (float) ((y - baseSine) / (1.0 - baseSine));
+                        positions[i * 3] = (float) (horizontal * Math.cos(azimuth));
+                        positions[i * 3 + 1] = (float) y;
+                        positions[i * 3 + 2] = (float) (horizontal * Math.sin(azimuth));
+                        i++;
+                    }
+                }
+            }
+        }
+
+        /**
+         * Gives the height of the cap.
+         *
+         * @return the height, in percent of the diameter of the sphere
+         */
+        public int heightPercent() {
+            return heightPercent;
+        }
+
+        /**
+         * Gives the height of the base circle on the sphere of radius 1.
+         *
+         * @return the Y coordinate of the base, 0 for a hemisphere
+         */
+        public float baseY() {
+            return baseY;
+        }
+
+        /**
+         * Gives the X coordinate of a vertex.
+         *
+         * @param vertex the index of the vertex, from 0 to {@link #VERTEX_COUNT} - 1
+         * @return the X coordinate, also the X part of the normal
+         */
+        public float x(int vertex) {
+            return positions[vertex * 3];
+        }
+
+        /**
+         * Gives the Y coordinate of a vertex.
+         *
+         * @param vertex the index of the vertex, from 0 to {@link #VERTEX_COUNT} - 1
+         * @return the Y coordinate, from {@link #baseY()} to 1, also the Y part of the normal
+         */
+        public float y(int vertex) {
+            return positions[vertex * 3 + 1];
+        }
+
+        /**
+         * Gives the Z coordinate of a vertex.
+         *
+         * @param vertex the index of the vertex, from 0 to {@link #VERTEX_COUNT} - 1
+         * @return the Z coordinate, also the Z part of the normal
+         */
+        public float z(int vertex) {
+            return positions[vertex * 3 + 2];
+        }
+
+        /**
+         * Gives the height of a vertex above the base, as a fraction of the height of the cap.
+         *
+         * @param vertex the index of the vertex, from 0 to {@link #VERTEX_COUNT} - 1
+         * @return 0 at the base, 1 at the top
+         */
+        public float heightFraction(int vertex) {
+            return heights[vertex];
+        }
     }
 }

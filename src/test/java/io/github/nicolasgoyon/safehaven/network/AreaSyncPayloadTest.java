@@ -15,11 +15,17 @@ class AreaSyncPayloadTest {
     void codecKeepsTheAreas() {
         AreaSyncPayload payload = new AreaSyncPayload(List.of(
                 new AreaSyncPayload.Area(new BlockPos(10, 64, -20), 20),
-                new AreaSyncPayload.Area(new BlockPos(-3000, -10, 5000), 100)));
+                new AreaSyncPayload.Area(new BlockPos(-3000, -10, 5000), 100, 0xB02E26)));
         ByteBuf buffer = Unpooled.buffer();
         AreaSyncPayload.STREAM_CODEC.encode(buffer, payload);
         assertEquals(payload, AreaSyncPayload.STREAM_CODEC.decode(buffer));
         assertEquals(0, buffer.readableBytes());
+    }
+
+    @Test
+    void anAreaHasAWhiteBeamByDefaultAndKeepsOnlyTheRgbOfItsColor() {
+        assertEquals(AreaSyncPayload.Area.WHITE, new AreaSyncPayload.Area(BlockPos.ZERO, 20).beamColor());
+        assertEquals(0xB02E26, new AreaSyncPayload.Area(BlockPos.ZERO, 20, 0xFFB02E26).beamColor());
     }
 
     @Test

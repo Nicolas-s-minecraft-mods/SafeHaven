@@ -9,7 +9,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 /** The payloads of the mod. */
 public final class ModNetwork {
     /** The version of the protocol. A client and a server with different versions cannot connect. */
-    private static final String VERSION = "2";
+    private static final String VERSION = "3";
 
     private ModNetwork() {
     }
