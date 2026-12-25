@@ -7,8 +7,8 @@ import java.util.Optional;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 
 /**
@@ -24,7 +24,7 @@ public final class SafeHavenApi {
 
     /** The key of the registry of the beacon functions: {@code safehaven:beacon_function}. */
     public static final ResourceKey<Registry<BeaconFunction>> FUNCTION_REGISTRY_KEY =
-            ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath(MOD_ID, "beacon_function"));
+            ResourceKey.createRegistryKey(Identifier.fromNamespaceAndPath(MOD_ID, "beacon_function"));
 
     private SafeHavenApi() {
     }

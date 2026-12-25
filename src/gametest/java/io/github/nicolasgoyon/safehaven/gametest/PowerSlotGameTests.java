@@ -1,6 +1,5 @@
 package io.github.nicolasgoyon.safehaven.gametest;
 
-import io.github.nicolasgoyon.safehaven.SafeHaven;
 import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import io.github.nicolasgoyon.safehaven.function.ModFunctions;
 import io.github.nicolasgoyon.safehaven.mixin.BeaconBlockEntityAccessor;
@@ -10,7 +9,6 @@ import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.StringTag;
@@ -20,12 +18,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import net.neoforged.neoforge.attachment.AttachmentHolder;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** In-game tests of the slots and of the minimum pyramid levels of the powers of a mod. */
-@GameTestHolder(SafeHaven.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class PowerSlotGameTests {
     private static final int TIMEOUT = 300;
 
@@ -65,16 +59,16 @@ public final class PowerSlotGameTests {
         CompoundTag tag = entity.saveWithoutMetadata(registries);
         tag.remove("primary_effect");
         tag.putString("secondary_effect", "minecraft:regeneration");
-        entity.loadWithComponents(tag, registries);
+        BeaconTestSupport.load(entity, tag, registries);
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        player.moveTo(beacon.getX() + 3.5, beacon.getY(), beacon.getZ() + 0.5, 0.0F, 0.0F);
+        player.snapTo(beacon.getX() + 3.5, beacon.getY(), beacon.getZ() + 0.5, 0.0F, 0.0F);
         player.setNoGravity(true);
         level.addFreshEntity(player);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(
                         player.hasEffect(MobEffects.REGENERATION), "The player must get Regeneration"))
                 .thenExecute(() -> {
-                    helper.assertFalse(player.hasEffect(MobEffects.MOVEMENT_SPEED), "No vanilla primary power");
+                    helper.assertFalse(player.hasEffect(MobEffects.SPEED), "No vanilla primary power");
                     helper.assertTrue(isActive(level, beacon), "The power of the mod must be active");
                     player.discard();
                     BeaconTestSupport.removeBeacon(helper);
@@ -87,7 +81,7 @@ public final class PowerSlotGameTests {
         CompoundTag tag = entity.saveWithoutMetadata(registries);
         tag.putString("primary_effect", primary);
         tag.putString("secondary_effect", secondary);
-        entity.loadWithComponents(tag, registries);
+        BeaconTestSupport.load(entity, tag, registries);
     }
 
     private static void runCommand(ServerLevel level, String command) {
@@ -129,9 +123,9 @@ public final class PowerSlotGameTests {
                 MobEffects.REGENERATION.equals(vanilla.safehaven$getSecondaryPower()), "Regeneration stays");
 
         setPowers(level, entity, "minecraft:speed", "minecraft:regeneration");
-        runCommand(level, "safehaven power set " + position(beacon) + " " + TestFunctions.SECONDARY.location());
+        runCommand(level, "safehaven power set " + position(beacon) + " " + TestFunctions.SECONDARY.identifier());
         helper.assertTrue(
-                MobEffects.MOVEMENT_SPEED.equals(vanilla.safehaven$getPrimaryPower()),
+                MobEffects.SPEED.equals(vanilla.safehaven$getPrimaryPower()),
                 "A secondary power of a mod keeps Speed");
         helper.assertTrue(
                 vanilla.safehaven$getSecondaryPower() == null, "A secondary power of a mod removes Regeneration");
@@ -139,7 +133,7 @@ public final class PowerSlotGameTests {
         runCommand(level, "safehaven power clear " + position(beacon));
         helper.assertTrue(SafeHavenApi.getFunction(level, beacon).isEmpty(), "The command removes the power");
         helper.assertTrue(
-                MobEffects.MOVEMENT_SPEED.equals(vanilla.safehaven$getPrimaryPower()),
+                MobEffects.SPEED.equals(vanilla.safehaven$getPrimaryPower()),
                 "The removal keeps the vanilla powers");
         BeaconTestSupport.removeBeacon(helper);
         helper.succeed();
@@ -155,13 +149,13 @@ public final class PowerSlotGameTests {
         CompoundTag attachments = new CompoundTag();
         attachments.put("safehaven:function", StringTag.valueOf("safehaven:no_hostile_spawns"));
         tag.put(AttachmentHolder.ATTACHMENTS_NBT_KEY, attachments);
-        beacon.loadWithComponents(tag, level.registryAccess());
+        BeaconTestSupport.load(beacon, tag, level.registryAccess());
         helper.assertValueEqual(
                 beacon.getExistingData(ModRegistries.BEACON_FUNCTION).orElse(null),
                 ModFunctions.NO_HOSTILE_SPAWNS.getId(),
                 "power of the beacon");
         helper.assertValueEqual(
-                List.of(ModRegistries.FUNCTIONS.get(ModFunctions.NO_HOSTILE_SPAWNS.getKey()).slot().name()),
+                List.of(ModRegistries.FUNCTIONS.getValue(ModFunctions.NO_HOSTILE_SPAWNS.getKey()).slot().name()),
                 List.of("PRIMARY"),
                 "slot of the power");
         BeaconTestSupport.removeBeacon(helper);

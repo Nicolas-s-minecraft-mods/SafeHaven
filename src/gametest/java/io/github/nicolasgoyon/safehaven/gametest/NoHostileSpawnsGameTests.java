@@ -1,30 +1,24 @@
 package io.github.nicolasgoyon.safehaven.gametest;
 
-import io.github.nicolasgoyon.safehaven.SafeHaven;
 import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import io.github.nicolasgoyon.safehaven.config.SafeHavenConfig;
 import io.github.nicolasgoyon.safehaven.function.ModFunctions;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
-import net.minecraft.world.entity.monster.Vindicator;
+import net.minecraft.world.entity.monster.illager.Vindicator;
 import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.TrialSpawnerBlockEntity;
 import net.neoforged.neoforge.event.EventHooks;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * In-game tests of the function "no hostile spawns". Each test asks the game to finalize the spawn of a mob. Then it
  * checks if the function cancelled the spawn.
  */
-@GameTestHolder(SafeHaven.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class NoHostileSpawnsGameTests {
     private static final int TIMEOUT = 300;
 
@@ -33,11 +27,11 @@ public final class NoHostileSpawnsGameTests {
 
     /** Makes a mob at a position and finalizes its spawn. The mob is not in the level. */
     private static Mob finalizeSpawn(
-            GameTestHelper helper, EntityType<? extends Mob> type, BlockPos pos, MobSpawnType spawnType) {
+            GameTestHelper helper, EntityType<? extends Mob> type, BlockPos pos, EntitySpawnReason spawnType) {
         ServerLevel level = helper.getLevel();
-        Mob mob = type.create(level);
+        Mob mob = type.create(level, EntitySpawnReason.NATURAL);
         helper.assertTrue(mob != null, "The game must make the mob");
-        mob.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        mob.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(pos), spawnType, null);
         return mob;
     }
@@ -45,14 +39,14 @@ public final class NoHostileSpawnsGameTests {
     /** Makes a zombie at a position and finalizes its spawn as a spawn of a trial spawner. */
     private static Mob finalizeTrialSpawn(GameTestHelper helper, TrialSpawnerBlockEntity spawner, BlockPos pos) {
         ServerLevel level = helper.getLevel();
-        Mob mob = EntityType.ZOMBIE.create(level);
+        Mob mob = EntityType.ZOMBIE.create(level, EntitySpawnReason.NATURAL);
         helper.assertTrue(mob != null, "The game must make the mob");
-        mob.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        mob.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         EventHooks.finalizeMobSpawnSpawner(
                 mob,
                 level,
                 level.getCurrentDifficultyAt(pos),
-                MobSpawnType.TRIAL_SPAWNER,
+                EntitySpawnReason.TRIAL_SPAWNER,
                 null,
                 spawner.getTrialSpawner(),
                 true);
@@ -65,9 +59,11 @@ public final class NoHostileSpawnsGameTests {
         return beacon;
     }
 
+    /** Checks that the beacon of the test is active. The area of a different beacon is not sufficient. */
     private static void waitUntilActive(GameTestHelper helper, BlockPos beacon) {
         helper.assertTrue(
-                SafeHavenApi.isCovered(helper.getLevel(), beacon, ModFunctions.NO_HOSTILE_SPAWNS.getKey()),
+                SafeHavenApi.beaconsCovering(helper.getLevel(), beacon, ModFunctions.NO_HOSTILE_SPAWNS.getKey()).stream()
+                        .anyMatch(active -> active.pos().equals(beacon)),
                 "The beacon must be active");
     }
 
@@ -78,14 +74,14 @@ public final class NoHostileSpawnsGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> waitUntilActive(helper, beacon))
                 .thenExecute(() -> {
-                    Mob inside = finalizeSpawn(helper, EntityType.ZOMBIE, beacon.offset(15, 1, 0), MobSpawnType.NATURAL);
+                    Mob inside = finalizeSpawn(helper, EntityType.ZOMBIE, beacon.offset(15, 1, 0), EntitySpawnReason.NATURAL);
                     helper.assertTrue(inside.isSpawnCancelled(), "A zombie must not spawn in the area");
                     helper.assertFalse(
                             helper.getLevel().addFreshEntity(inside), "The level must refuse the cancelled zombie");
-                    Mob edge = finalizeSpawn(helper, EntityType.SKELETON, beacon.offset(0, 30, 20), MobSpawnType.NATURAL);
+                    Mob edge = finalizeSpawn(helper, EntityType.SKELETON, beacon.offset(0, 30, 20), EntitySpawnReason.NATURAL);
                     helper.assertTrue(edge.isSpawnCancelled(), "A skeleton on the edge of the area must not spawn");
                     Mob outside =
-                            finalizeSpawn(helper, EntityType.ZOMBIE, beacon.offset(21, 1, 0), MobSpawnType.NATURAL);
+                            finalizeSpawn(helper, EntityType.ZOMBIE, beacon.offset(21, 1, 0), EntitySpawnReason.NATURAL);
                     helper.assertFalse(outside.isSpawnCancelled(), "A zombie out of the area must spawn");
                     BeaconTestSupport.removeBeacon(helper);
                 })
@@ -99,7 +95,7 @@ public final class NoHostileSpawnsGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> waitUntilActive(helper, beacon))
                 .thenExecute(() -> {
-                    Mob cow = finalizeSpawn(helper, EntityType.COW, beacon.offset(5, 1, 5), MobSpawnType.NATURAL);
+                    Mob cow = finalizeSpawn(helper, EntityType.COW, beacon.offset(5, 1, 5), EntitySpawnReason.NATURAL);
                     helper.assertFalse(cow.isSpawnCancelled(), "A cow must spawn in the area");
                     BeaconTestSupport.removeBeacon(helper);
                 })
@@ -118,28 +114,28 @@ public final class NoHostileSpawnsGameTests {
                 .thenWaitUntil(() -> waitUntilActive(helper, beacon))
                 .thenExecute(() -> {
                     helper.assertFalse(
-                            finalizeSpawn(helper, EntityType.PILLAGER, pos, MobSpawnType.PATROL).isSpawnCancelled(),
+                            finalizeSpawn(helper, EntityType.PILLAGER, pos, EntitySpawnReason.PATROL).isSpawnCancelled(),
                             "A patrol must spawn");
                     helper.assertFalse(
-                            finalizeSpawn(helper, EntityType.VINDICATOR, pos, MobSpawnType.EVENT).isSpawnCancelled(),
+                            finalizeSpawn(helper, EntityType.VINDICATOR, pos, EntitySpawnReason.EVENT).isSpawnCancelled(),
                             "A raid must spawn");
                     SafeHavenConfig.Server config = SafeHavenConfig.SERVER;
                     boolean before = config.blockSpawners();
                     try {
                         config.setBlockSpawners(false);
                         helper.assertFalse(
-                                finalizeSpawn(helper, EntityType.ZOMBIE, pos, MobSpawnType.SPAWNER).isSpawnCancelled(),
+                                finalizeSpawn(helper, EntityType.ZOMBIE, pos, EntitySpawnReason.SPAWNER).isSpawnCancelled(),
                                 "Option off: a spawner must spawn");
                         helper.assertFalse(
-                                finalizeSpawn(helper, EntityType.ZOMBIE, pos, MobSpawnType.TRIAL_SPAWNER)
+                                finalizeSpawn(helper, EntityType.ZOMBIE, pos, EntitySpawnReason.TRIAL_SPAWNER)
                                         .isSpawnCancelled(),
                                 "Option off: a trial spawner must spawn");
                         config.setBlockSpawners(true);
                         helper.assertTrue(
-                                finalizeSpawn(helper, EntityType.ZOMBIE, pos, MobSpawnType.SPAWNER).isSpawnCancelled(),
+                                finalizeSpawn(helper, EntityType.ZOMBIE, pos, EntitySpawnReason.SPAWNER).isSpawnCancelled(),
                                 "Option on: a spawner must not spawn");
                         helper.assertTrue(
-                                finalizeSpawn(helper, EntityType.ZOMBIE, pos, MobSpawnType.TRIAL_SPAWNER)
+                                finalizeSpawn(helper, EntityType.ZOMBIE, pos, EntitySpawnReason.TRIAL_SPAWNER)
                                         .isSpawnCancelled(),
                                 "Option on: a trial spawner must not spawn");
                     } finally {
@@ -159,7 +155,7 @@ public final class NoHostileSpawnsGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> waitUntilActive(helper, beacon))
                 .thenExecute(() -> {
-                    TrialSpawnerBlockEntity spawner = helper.getBlockEntity(spawnerPos);
+                    TrialSpawnerBlockEntity spawner = helper.getBlockEntity(spawnerPos, TrialSpawnerBlockEntity.class);
                     BlockPos pos = beacon.offset(5, 1, 5);
                     SafeHavenConfig.Server config = SafeHavenConfig.SERVER;
                     boolean before = config.blockSpawners();
@@ -193,10 +189,10 @@ public final class NoHostileSpawnsGameTests {
                     config.setBlockSpawners(true);
                     try {
                         ServerLevel level = helper.getLevel();
-                        Vindicator raider = EntityType.VINDICATOR.create(level);
+                        Vindicator raider = EntityType.VINDICATOR.create(level, EntitySpawnReason.NATURAL);
                         helper.assertTrue(raider != null, "The game must make the raider");
-                        Raid raid = new Raid(1, level, beacon);
-                        raid.joinRaid(1, raider, beacon.offset(3, 0, 3), false);
+                        Raid raid = new Raid(beacon, level.getDifficulty());
+                        raid.joinRaid(level, 1, raider, beacon.offset(3, 0, 3), false);
                         helper.assertFalse(raider.isSpawnCancelled(), "The raid spawn must not be cancelled");
                         helper.assertTrue(raider.isAlive() && raider.level() == level, "The raider must be in the level");
                         raider.discard();
@@ -219,7 +215,7 @@ public final class NoHostileSpawnsGameTests {
                         SafeHavenApi.isCovered(helper.getLevel(), beacon, ModFunctions.NO_HOSTILE_SPAWNS.getKey()),
                         "A block stops the beam"))
                 .thenExecute(() -> {
-                    Mob zombie = finalizeSpawn(helper, EntityType.ZOMBIE, beacon.offset(5, 2, 0), MobSpawnType.NATURAL);
+                    Mob zombie = finalizeSpawn(helper, EntityType.ZOMBIE, beacon.offset(5, 2, 0), EntitySpawnReason.NATURAL);
                     helper.assertFalse(zombie.isSpawnCancelled(), "A blocked beacon must not stop the spawn");
                     BeaconTestSupport.removeBeacon(helper);
                 })
@@ -234,7 +230,7 @@ public final class NoHostileSpawnsGameTests {
         helper.startSequence()
                 .thenIdle(100)
                 .thenExecute(() -> {
-                    Mob zombie = finalizeSpawn(helper, EntityType.ZOMBIE, beacon.offset(5, 1, 0), MobSpawnType.NATURAL);
+                    Mob zombie = finalizeSpawn(helper, EntityType.ZOMBIE, beacon.offset(5, 1, 0), EntitySpawnReason.NATURAL);
                     helper.assertFalse(zombie.isSpawnCancelled(), "A beacon with no pyramid must not stop the spawn");
                     BeaconTestSupport.removeBeacon(helper);
                 })

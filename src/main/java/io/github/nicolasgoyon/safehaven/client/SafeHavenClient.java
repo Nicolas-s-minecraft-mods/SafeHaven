@@ -30,7 +30,7 @@ public final class SafeHavenClient {
         LegacyIds.copyConfigFile(FMLPaths.CONFIGDIR.get(), "client");
         container.registerConfig(ModConfig.Type.CLIENT, SafeHavenConfig.CLIENT_SPEC);
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
-        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, DomeRenderer::onRenderLevel);
+        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.AfterTranslucentParticles.class, DomeRenderer::onRenderLevel);
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, DomeRenderer::onClientTick);
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> DomeAreas.clear());
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> LowStockWarning.clear());

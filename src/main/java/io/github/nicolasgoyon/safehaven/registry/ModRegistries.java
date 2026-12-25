@@ -8,7 +8,7 @@ import java.util.function.Supplier;
 import net.minecraft.core.Registry;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -19,6 +19,9 @@ import net.neoforged.neoforge.registries.RegistryBuilder;
 
 /** The registries of the mod, and the data that the mod attaches to the beacons. */
 public final class ModRegistries {
+    /** The key of the value of an attachment that is not a compound tag. */
+    static final String VALUE = "value";
+
     /** The registry of the beacon functions. The clients get the ids of the functions from the server. */
     public static final Registry<BeaconFunction> FUNCTIONS =
             new RegistryBuilder<>(SafeHavenApi.FUNCTION_REGISTRY_KEY).sync(true).create();
@@ -27,31 +30,31 @@ public final class ModRegistries {
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, SafeHavenApi.MOD_ID);
 
     /** The id of the function of a beacon. The beacon saves it. A beacon with no function has no value. */
-    public static final Supplier<AttachmentType<ResourceLocation>> BEACON_FUNCTION = ATTACHMENTS.register(
+    public static final Supplier<AttachmentType<Identifier>> BEACON_FUNCTION = ATTACHMENTS.register(
             "function",
-            () -> AttachmentType.builder(() -> ResourceLocation.withDefaultNamespace("air"))
-                    .serialize(ResourceLocation.CODEC.xmap(LegacyIds::migrate, id -> id))
+            () -> AttachmentType.builder(() -> Identifier.withDefaultNamespace("air"))
+                    .serialize(Identifier.CODEC.xmap(LegacyIds::migrate, id -> id).fieldOf(VALUE))
                     .build());
 
     /** The stock of the consumable of a beacon: one stack. The beacon saves it. */
     public static final Supplier<AttachmentType<ItemStack>> BEACON_STOCK = ATTACHMENTS.register(
             "stock",
             () -> AttachmentType.builder(() -> ItemStack.EMPTY)
-                    .serialize(ItemStack.OPTIONAL_CODEC, stack -> !stack.isEmpty())
+                    .serialize(ItemStack.MAP_CODEC, stack -> !stack.isEmpty())
                     .build());
 
     /** The fuel of a beacon: the number of ticks that the last consumable item still gives. The beacon saves it. */
     public static final Supplier<AttachmentType<Integer>> BEACON_FUEL = ATTACHMENTS.register(
             "fuel",
             () -> AttachmentType.builder(() -> 0)
-                    .serialize(Codec.INT, fuel -> fuel != 0)
+                    .serialize(Codec.INT.fieldOf(VALUE), fuel -> fuel != 0)
                     .build());
 
     /** The game time of the last update of the fuel of a beacon. The beacon saves it. */
     public static final Supplier<AttachmentType<Long>> BEACON_FUEL_TICK = ATTACHMENTS.register(
             "fuel_tick",
             () -> AttachmentType.builder(() -> 0L)
-                    .serialize(Codec.LONG, tick -> tick != 0L)
+                    .serialize(Codec.LONG.fieldOf(VALUE), tick -> tick != 0L)
                     .build());
 
     /**
@@ -61,7 +64,7 @@ public final class ModRegistries {
     public static final Supplier<AttachmentType<Boolean>> BEACON_OFF = ATTACHMENTS.register(
             "off",
             () -> AttachmentType.builder(() -> true)
-                    .serialize(Codec.BOOL)
+                    .serialize(Codec.BOOL.fieldOf(VALUE))
                     .sync(ByteBufCodecs.BOOL)
                     .build());
 
@@ -72,7 +75,7 @@ public final class ModRegistries {
     public static final Supplier<AttachmentType<UUID>> BEACON_OWNER = ATTACHMENTS.register(
             "owner",
             () -> AttachmentType.builder(() -> new UUID(0L, 0L))
-                    .serialize(UUIDUtil.CODEC)
+                    .serialize(UUIDUtil.CODEC.fieldOf(VALUE))
                     .build());
 
     private ModRegistries() {

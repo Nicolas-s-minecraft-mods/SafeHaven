@@ -1,6 +1,5 @@
 package io.github.nicolasgoyon.safehaven.gametest;
 
-import io.github.nicolasgoyon.safehaven.SafeHaven;
 import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import io.github.nicolasgoyon.safehaven.beacon.BeaconOwner;
 import io.github.nicolasgoyon.safehaven.config.SafeHavenConfig;
@@ -13,7 +12,6 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -26,12 +24,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** In-game tests of the owner of a beacon and of the limit of the loaded chunks for each player. */
-@GameTestHolder(SafeHaven.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class ChunkOwnerGameTests {
     private static final int TIMEOUT = 300;
 
@@ -151,7 +145,7 @@ public final class ChunkOwnerGameTests {
             }
         }
         helper.setBlock(relative, Blocks.BEACON);
-        BeaconBlockEntity entity = helper.getBlockEntity(relative);
+        BeaconBlockEntity entity = helper.getBlockEntity(relative, BeaconBlockEntity.class);
         BeaconStock.setStock(entity, new ItemStack(Items.AMETHYST_SHARD, 64));
         if (owner != null) {
             BeaconOwner.set(entity, owner);

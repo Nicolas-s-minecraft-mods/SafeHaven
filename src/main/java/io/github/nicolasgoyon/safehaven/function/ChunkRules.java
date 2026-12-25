@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.core.SectionPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 
 /** The rules of the function "loaded chunks": the chunks of a beacon and the limit of the server. */
@@ -60,9 +60,9 @@ public final class ChunkRules {
                 }
             }
         }
-        result.sort(Comparator.<ChunkPos>comparingInt(c -> square(c.x - center.x) + square(c.z - center.z))
-                .thenComparingInt(c -> c.x)
-                .thenComparingInt(c -> c.z));
+        result.sort(Comparator.<ChunkPos>comparingInt(c -> square(c.x() - center.x()) + square(c.z() - center.z()))
+                .thenComparingInt(c -> c.x())
+                .thenComparingInt(c -> c.z()));
         return result;
     }
 
@@ -178,7 +178,7 @@ public final class ChunkRules {
      * @param loadedChunks the id of the function "loaded chunks"
      * @return true if the beacon is active with the function "loaded chunks"
      */
-    public static boolean keepsChunks(@Nullable BeaconRecord beacon, ResourceLocation loadedChunks) {
+    public static boolean keepsChunks(@Nullable BeaconRecord beacon, Identifier loadedChunks) {
         return beacon != null && beacon.active() && beacon.function().equals(loadedChunks);
     }
 }

@@ -3,12 +3,14 @@ package io.github.nicolasgoyon.safehaven.client.screen;
 import io.github.nicolasgoyon.safehaven.menu.BeaconPanelLayout;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -16,20 +18,20 @@ import net.minecraft.world.item.ItemStack;
  * item icon or a short text.
  */
 public final class BeaconStyleButton extends AbstractButton {
-    private static final ResourceLocation BUTTON = ResourceLocation.withDefaultNamespace("container/beacon/button");
-    private static final ResourceLocation SELECTED =
-            ResourceLocation.withDefaultNamespace("container/beacon/button_selected");
-    private static final ResourceLocation HIGHLIGHTED =
-            ResourceLocation.withDefaultNamespace("container/beacon/button_highlighted");
-    private static final ResourceLocation DISABLED =
-            ResourceLocation.withDefaultNamespace("container/beacon/button_disabled");
+    private static final Identifier BUTTON = Identifier.withDefaultNamespace("container/beacon/button");
+    private static final Identifier SELECTED =
+            Identifier.withDefaultNamespace("container/beacon/button_selected");
+    private static final Identifier HIGHLIGHTED =
+            Identifier.withDefaultNamespace("container/beacon/button_highlighted");
+    private static final Identifier DISABLED =
+            Identifier.withDefaultNamespace("container/beacon/button_disabled");
 
     /** The color of a text on the button. It is the color of the labels of the vanilla beacon screen. */
-    private static final int TEXT_COLOR = 0xE0E0E0;
+    private static final int TEXT_COLOR = 0xFFE0E0E0;
 
     private final ItemStack icon;
     @Nullable
-    private final ResourceLocation sprite;
+    private final Identifier sprite;
     private final Component text;
     private final Runnable action;
     private boolean selected;
@@ -39,7 +41,7 @@ public final class BeaconStyleButton extends AbstractButton {
             int y,
             Component message,
             ItemStack icon,
-            @Nullable ResourceLocation sprite,
+            @Nullable Identifier sprite,
             Component text,
             Runnable action) {
         super(x, y, BeaconPanelLayout.BUTTON_SIZE, BeaconPanelLayout.BUTTON_SIZE, message);
@@ -89,7 +91,7 @@ public final class BeaconStyleButton extends AbstractButton {
      * @return the button
      */
     public static BeaconStyleButton withSprite(
-            int x, int y, Component message, ResourceLocation sprite, Runnable action) {
+            int x, int y, Component message, Identifier sprite, Runnable action) {
         return new BeaconStyleButton(x, y, message, ItemStack.EMPTY, sprite, Component.empty(), action);
     }
 
@@ -123,15 +125,15 @@ public final class BeaconStyleButton extends AbstractButton {
     }
 
     @Override
-    public void onPress() {
+    public void onPress(InputWithModifiers input) {
         if (!selected) {
             action.run();
         }
     }
 
     @Override
-    protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        ResourceLocation background;
+    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        Identifier background;
         if (!active) {
             background = DISABLED;
         } else if (selected) {
@@ -141,14 +143,14 @@ public final class BeaconStyleButton extends AbstractButton {
         } else {
             background = BUTTON;
         }
-        graphics.blitSprite(background, getX(), getY(), width, height);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, background, getX(), getY(), width, height);
         if (sprite != null) {
-            graphics.blitSprite(sprite, getX() + 2, getY() + 2, 18, 18);
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, getX() + 2, getY() + 2, 18, 18);
         } else if (!icon.isEmpty()) {
-            graphics.renderItem(icon, getX() + 3, getY() + 3);
+            graphics.item(icon, getX() + 3, getY() + 3);
         } else {
             var font = Minecraft.getInstance().font;
-            graphics.drawCenteredString(font, text, getX() + width / 2, getY() + (height - 8) / 2, TEXT_COLOR);
+            graphics.centeredText(font, text, getX() + width / 2, getY() + (height - 8) / 2, TEXT_COLOR);
         }
     }
 

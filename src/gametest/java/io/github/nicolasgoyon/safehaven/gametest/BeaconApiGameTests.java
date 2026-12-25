@@ -1,6 +1,5 @@
 package io.github.nicolasgoyon.safehaven.gametest;
 
-import io.github.nicolasgoyon.safehaven.SafeHaven;
 import io.github.nicolasgoyon.safehaven.api.ActiveBeacon;
 import io.github.nicolasgoyon.safehaven.api.BeaconFunction;
 import io.github.nicolasgoyon.safehaven.api.BeaconFunctionEvent;
@@ -10,21 +9,16 @@ import io.github.nicolasgoyon.safehaven.config.ServerOptionChanges;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * In-game tests of the API: the state of a beacon, the queries of the areas and the events. Each test has its own
  * batch, so that the area of one beacon does not cover the positions of another test.
  */
-@GameTestHolder(SafeHaven.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class BeaconApiGameTests {
     private static final int TIMEOUT = 300;
 
@@ -175,7 +169,7 @@ public final class BeaconApiGameTests {
         helper.assertFalse(SafeHavenApi.setFunction(level, air, TestFunctions.TEST), "No beacon: no function");
         BlockPos beacon = BeaconTestSupport.buildBeacon(helper, 1);
         ResourceKey<BeaconFunction> unknown = ResourceKey.create(
-                SafeHavenApi.FUNCTION_REGISTRY_KEY, ResourceLocation.fromNamespaceAndPath("othermod", "unknown"));
+                SafeHavenApi.FUNCTION_REGISTRY_KEY, Identifier.fromNamespaceAndPath("othermod", "unknown"));
         try {
             SafeHavenApi.setFunction(level, beacon, unknown);
             helper.fail("An unknown function must give an exception");

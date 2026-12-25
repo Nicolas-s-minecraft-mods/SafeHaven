@@ -14,6 +14,7 @@ import io.github.nicolasgoyon.safehaven.menu.FunctionButtons;
 import io.github.nicolasgoyon.safehaven.menu.FunctionList;
 import io.github.nicolasgoyon.safehaven.menu.PowerChoice;
 import io.github.nicolasgoyon.safehaven.mixin.BeaconScreenAccessor;
+import io.github.nicolasgoyon.safehaven.mixin.ContainerScreenAccessor;
 import io.github.nicolasgoyon.safehaven.registry.ModRegistries;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,10 +22,13 @@ import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.inventory.BeaconScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
@@ -32,8 +36,8 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.protocol.game.ServerboundSetBeaconPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.player.Inventory;
@@ -53,14 +57,14 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
  */
 public final class SafeHavenBeaconScreen extends BeaconScreen {
     private static final String PREFIX = "screen.safehaven.beacon.";
-    private static final ResourceLocation TEXTURE =
-            ResourceLocation.withDefaultNamespace("textures/gui/container/beacon.png");
-    private static final ResourceLocation CONFIRM_SPRITE = ResourceLocation.withDefaultNamespace("container/beacon/confirm");
+    private static final Identifier TEXTURE =
+            Identifier.withDefaultNamespace("textures/gui/container/beacon.png");
+    private static final Identifier CONFIRM_SPRITE = Identifier.withDefaultNamespace("container/beacon/confirm");
     private static final int TEXTURE_SIZE = 256;
-    private static final int LABEL_COLOR = 0xE0E0E0;
-    private static final int TEXT_COLOR = 0x404040;
-    private static final int ACTIVE_COLOR = 0x2E7D32;
-    private static final int INACTIVE_COLOR = 0xA02020;
+    private static final int LABEL_COLOR = 0xFFE0E0E0;
+    private static final int TEXT_COLOR = 0xFF404040;
+    private static final int ACTIVE_COLOR = 0xFF2E7D32;
+    private static final int INACTIVE_COLOR = 0xFFA02020;
     private static final int PANEL_GREY = 0xFFC6C6C6;
     private static final Component ELLIPSIS = Component.literal("...");
     private static final Component PRIMARY_LABEL = Component.translatable("block.minecraft.beacon.primary");
@@ -88,8 +92,10 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
         this.primaryPowers = FunctionList.sorted(PowerSlot.PRIMARY);
         this.secondaryPowers = FunctionList.sorted(PowerSlot.SECONDARY);
         this.extraWidth = BeaconPanelLayout.extraWidth(primaryPowers.size());
-        this.imageWidth = BeaconPanelLayout.width(primaryPowers.size());
-        this.imageHeight = BeaconPanelLayout.HEIGHT;
+        // The mixin adds the interface to the vanilla screen at run time.
+        ContainerScreenAccessor size = (ContainerScreenAccessor) (Object) this;
+        size.safehaven$setImageWidth(BeaconPanelLayout.width(primaryPowers.size()));
+        size.safehaven$setImageHeight(BeaconPanelLayout.HEIGHT);
     }
 
     /**
@@ -148,7 +154,7 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
     }
 
     private void addPowerButton(ResourceKey<BeaconFunction> key, int x, int y) {
-        BeaconFunction power = ModRegistries.FUNCTIONS.get(key);
+        BeaconFunction power = ModRegistries.FUNCTIONS.getValue(key);
         ItemStack icon = power == null ? ItemStack.EMPTY : power.icon();
         int level = power == null ? 1 : PowerSelectionRule.requiredLevel(power.slot(), power.minPyramidLevel());
         BeaconStyleButton button = BeaconStyleButton.withIcon(
@@ -196,7 +202,7 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
 
     @Nullable
     private static PowerSlot powerSlot(@Nullable ResourceKey<BeaconFunction> key) {
-        BeaconFunction power = key == null ? null : ModRegistries.FUNCTIONS.get(key);
+        BeaconFunction power = key == null ? null : ModRegistries.FUNCTIONS.getValue(key);
         return power == null ? null : power.slot();
     }
 
@@ -208,17 +214,17 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         writeVanillaChoice();
-        boolean result = super.mouseClicked(mouseX, mouseY, button);
+        boolean result = super.mouseClicked(event, doubleClick);
         readVanillaChoice();
         return result;
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
         writeVanillaChoice();
-        boolean result = super.keyPressed(keyCode, scanCode, modifiers);
+        boolean result = super.keyPressed(event);
         readVanillaChoice();
         return result;
     }
@@ -234,7 +240,7 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
         int levels = menu.getLevels();
         for (int i = 0; i < powerButtons.size(); i++) {
             ResourceKey<BeaconFunction> key = buttonPowers.get(i);
-            BeaconFunction power = ModRegistries.FUNCTIONS.get(key);
+            BeaconFunction power = ModRegistries.FUNCTIONS.getValue(key);
             BeaconStyleButton button = powerButtons.get(i);
             button.active = power != null
                     && PowerSelectionRule.isAvailable(power.slot(), power.minPyramidLevel(), levels);
@@ -248,7 +254,7 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
     /** Applies the rule of {@link PowerChoice#canConfirm} to the choice of the player. */
     private boolean canConfirm(int levels) {
         ResourceKey<BeaconFunction> key = choice.power();
-        BeaconFunction power = key == null ? null : ModRegistries.FUNCTIONS.get(key);
+        BeaconFunction power = key == null ? null : ModRegistries.FUNCTIONS.getValue(key);
         return PowerChoice.canConfirm(
                 levels,
                 VanillaPowers.primaryRow(choice.primary()),
@@ -260,7 +266,7 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
 
     /** Sends the choice to the server: first the power of a mod, then the vanilla powers. The server checks the rule. */
     private void confirm() {
-        if (minecraft == null || minecraft.gameMode == null || minecraft.player == null) {
+        if (minecraft.gameMode == null || minecraft.player == null) {
             return;
         }
         followTheBeacon();
@@ -275,8 +281,14 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
         minecraft.player.closeContainer();
     }
 
+    /**
+     * Draws the panel of the mod in place of the vanilla panel. The method does not call the vanilla method, because the
+     * vanilla method also draws the vanilla panel and the payment items.
+     */
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        extractTransparentBackground(graphics);
+        minecraft.gui.extractDeferredSubtitles();
         int left = leftPos;
         int top = topPos;
         int upper = BeaconPanelLayout.UPPER_HEIGHT;
@@ -290,21 +302,21 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
         int u = 0;
         int x = left;
         for (int i = 0; i < splits.length; i++) {
-            graphics.blit(TEXTURE, x, top, u, 0, splits[i] - u, upper);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, top, u, 0, splits[i] - u, upper, TEXTURE_SIZE, TEXTURE_SIZE);
             x += splits[i] - u;
-            graphics.blit(TEXTURE, x, top, stretches[i], upper, splits[i] - 1, 0, 1, upper, TEXTURE_SIZE,
-                    TEXTURE_SIZE);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, top, splits[i] - 1, 0, stretches[i], upper, 1, upper,
+                    TEXTURE_SIZE, TEXTURE_SIZE);
             x += stretches[i];
             u = splits[i];
         }
-        graphics.blit(TEXTURE, x, top, u, 0, BeaconPanelLayout.VANILLA_WIDTH - u, upper);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, top, u, 0, BeaconPanelLayout.VANILLA_WIDTH - u, upper, TEXTURE_SIZE, TEXTURE_SIZE);
         int lowerSplit = BeaconPanelLayout.LOWER_SPLIT;
         int lowerStretch = extraWidth + BeaconPanelLayout.SECONDARY_EXTRA;
-        graphics.blit(TEXTURE, left, top + upper, 0, upper, lowerSplit, lower);
-        graphics.blit(TEXTURE, left + lowerSplit, top + upper, lowerStretch, lower, LOWER_FILL_U, upper, 1, lower,
-                TEXTURE_SIZE, TEXTURE_SIZE);
-        graphics.blit(TEXTURE, left + lowerSplit + lowerStretch, top + upper, lowerSplit, upper,
-                BeaconPanelLayout.VANILLA_WIDTH - lowerSplit, lower);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, left, top + upper, 0, upper, lowerSplit, lower, TEXTURE_SIZE, TEXTURE_SIZE);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, left + lowerSplit, top + upper, LOWER_FILL_U, upper,
+                lowerStretch, lower, 1, lower, TEXTURE_SIZE, TEXTURE_SIZE);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, left + lowerSplit + lowerStretch, top + upper, lowerSplit, upper,
+                BeaconPanelLayout.VANILLA_WIDTH - lowerSplit, lower, TEXTURE_SIZE, TEXTURE_SIZE);
         // The consumable row: a grey area in place of the marks between the vanilla payment items.
         graphics.fill(
                 left + BeaconPanelLayout.ROW_LEFT,
@@ -313,25 +325,22 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
                 top + BeaconPanelLayout.ROW_BOTTOM,
                 PANEL_GREY);
         List<Item> consumables = consumables();
-        graphics.pose().pushPose();
-        graphics.pose().translate(0.0F, 0.0F, 100.0F);
         for (int i = 0; i < Math.min(BeaconPanelLayout.ROW_ICONS, consumables.size()); i++) {
-            graphics.renderItem(
+            graphics.item(
                     new ItemStack(consumables.get(i)),
                     left + BeaconPanelLayout.ROW_ICON_X + i * BeaconPanelLayout.ROW_ICON_STEP,
                     top + BeaconPanelLayout.ROW_ICON_Y);
         }
-        graphics.pose().popPose();
     }
 
     private static List<Item> consumables() {
         List<Item> items = new ArrayList<>();
-        BuiltInRegistries.ITEM.getTag(ModTags.CONSUMABLES).ifPresent(tag -> tag.forEach(item -> items.add(item.value())));
+        BuiltInRegistries.ITEM.get(ModTags.CONSUMABLES).ifPresent(tag -> tag.forEach(item -> items.add(item.value())));
         return items;
     }
 
     @Override
-    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         drawTitle(graphics, PRIMARY_LABEL, BeaconPanelLayout.primaryLabelX(extraWidth), BeaconPanelLayout.PRIMARY_LEFT,
                 BeaconPanelLayout.primaryRight(extraWidth));
         drawTitle(graphics, SECONDARY_LABEL, BeaconPanelLayout.secondaryLabelX(extraWidth),
@@ -385,7 +394,7 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
      * Draws the title of a dark section at its center, with {@link BeaconPanelLayout#TITLE_MARGIN} at each side. The
      * title moves to stay in the section. If the title is too wide, it ends with "...".
      */
-    private void drawTitle(GuiGraphics graphics, Component title, int center, int left, int right) {
+    private void drawTitle(GuiGraphicsExtractor graphics, Component title, int center, int left, int right) {
         int room = BeaconPanelLayout.titleRoom(left, right);
         int minX = left + BeaconPanelLayout.TITLE_MARGIN;
         FormattedCharSequence text;
@@ -398,32 +407,32 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
             width = font.width(text);
         }
         int x = Math.max(minX, Math.min(center - width / 2, minX + room - width));
-        graphics.drawString(font, text, x, BeaconPanelLayout.LABEL_Y, LABEL_COLOR);
+        graphics.text(font, text, x, BeaconPanelLayout.LABEL_Y, LABEL_COLOR);
     }
 
     /** Draws a line of the consumable row. If the text is too wide, it ends with "...". */
-    private void drawRowLine(GuiGraphics graphics, int line, Component text, int color) {
+    private void drawRowLine(GuiGraphicsExtractor graphics, int line, Component text, int color) {
         int x = BeaconPanelLayout.ROW_TEXT_X;
         int y = BeaconPanelLayout.rowTextY(line);
         int space = BeaconPanelLayout.rowTextRight(extraWidth) - x;
         if (font.width(text) <= space) {
-            graphics.drawString(font, text, x, y, color, false);
+            graphics.text(font, text, x, y, color, false);
             return;
         }
         FormattedText cut = font.substrByWidth(text, space - font.width(ELLIPSIS));
-        graphics.drawString(
+        graphics.text(
                 font, Language.getInstance().getVisualOrder(FormattedText.composite(cut, ELLIPSIS)), x, y, color, false);
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         writeVanillaChoice();
-        super.render(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         List<Component> tooltip = hoverTooltip(mouseX - leftPos, mouseY - topPos);
         if (tooltip != null) {
             List<FormattedCharSequence> lines = new ArrayList<>();
             tooltip.forEach(line -> lines.addAll(font.split(line, 200)));
-            graphics.renderTooltip(font, lines, mouseX, mouseY);
+            graphics.setTooltipForNextFrame(font, lines, mouseX, mouseY);
         }
     }
 
@@ -481,7 +490,7 @@ public final class SafeHavenBeaconScreen extends BeaconScreen {
     private List<Component> stockTooltip() {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable(PREFIX + "stock.accepts"));
-        consumables().forEach(item -> lines.add(Component.literal("- ").append(item.getDescription())));
+        consumables().forEach(item -> lines.add(Component.literal("- ").append(item.getDefaultInstance().getHoverName())));
         return lines;
     }
 }

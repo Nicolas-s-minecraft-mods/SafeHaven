@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 
@@ -74,8 +74,8 @@ public final class BeamBeacons {
         AreaSync.markChanged(level);
     }
 
-    private static boolean showsArea(ResourceLocation id) {
-        BeaconFunction function = ModRegistries.FUNCTIONS.get(id);
+    private static boolean showsArea(Identifier id) {
+        BeaconFunction function = ModRegistries.FUNCTIONS.getValue(id);
         return function == null || function.showsArea();
     }
 

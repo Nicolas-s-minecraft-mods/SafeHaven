@@ -1,6 +1,5 @@
 package io.github.nicolasgoyon.safehaven.gametest;
 
-import io.github.nicolasgoyon.safehaven.SafeHaven;
 import io.github.nicolasgoyon.safehaven.api.BeaconFunction;
 import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import io.github.nicolasgoyon.safehaven.beacon.VanillaPowers;
@@ -18,7 +17,6 @@ import java.util.Optional;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -30,15 +28,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * In-game tests of the part of the mod in the vanilla beacon menu: the selection of one power of a mod with the
  * confirmation, the rule of the slots, the state and the cost.
  */
-@GameTestHolder(SafeHaven.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class FunctionScreenGameTests {
     private static final int TIMEOUT = 300;
 
@@ -132,12 +126,12 @@ public final class FunctionScreenGameTests {
                             "A new selection replaces the power");
 
                     beaconMenu.clickMenuButton(player, FunctionButtons.NONE);
-                    confirm(beaconMenu, MobEffects.MOVEMENT_SPEED, null);
+                    confirm(beaconMenu, MobEffects.SPEED, null);
                     helper.assertTrue(
                             SafeHavenApi.getFunction(level, beacon).isEmpty(), "The button none removes the power");
                     helper.assertTrue(menu.functionIndex() == -1, "The menu shows no power");
                     helper.assertTrue(
-                            MobEffects.MOVEMENT_SPEED.equals(beaconMenu.getPrimaryEffect()),
+                            MobEffects.SPEED.equals(beaconMenu.getPrimaryEffect()),
                             "With no power of a mod, the vanilla primary power applies with no payment");
                     helper.assertTrue(
                             menu.ticksPerItem() == SafeHavenConfig.SERVER.ticksPerItem(), "The menu gives the cost");
@@ -158,11 +152,11 @@ public final class FunctionScreenGameTests {
         Player player = playerAt(helper, BeaconTestSupport.BEACON.east(2));
         BeaconMenu beaconMenu = BeaconTestSupport.openMenu(helper, player);
         PowerChoice<Holder<MobEffect>, ResourceKey<BeaconFunction>> choice =
-                new PowerChoice<>(key -> Objects.requireNonNull(ModRegistries.FUNCTIONS.get(key)).slot());
+                new PowerChoice<>(key -> Objects.requireNonNull(ModRegistries.FUNCTIONS.getValue(key)).slot());
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(beaconMenu.getLevels() == 1, "The pyramid level must be 1"))
                 .thenExecute(() -> {
-                    confirm(beaconMenu, MobEffects.MOVEMENT_SPEED, null);
+                    confirm(beaconMenu, MobEffects.SPEED, null);
                     choice.follow(beaconMenu.getPrimaryEffect(), beaconMenu.getSecondaryEffect(), null);
                     choice.markShown();
                     choice.choosePower(ModFunctions.NO_HOSTILE_SPAWNS.getKey());
@@ -203,17 +197,17 @@ public final class FunctionScreenGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(beaconMenu.getLevels() == 1, "The pyramid level must be 1"))
                 .thenExecute(() -> {
-                    confirm(beaconMenu, MobEffects.MOVEMENT_SPEED, null);
+                    confirm(beaconMenu, MobEffects.SPEED, null);
                     helper.assertTrue(
-                            MobEffects.MOVEMENT_SPEED.equals(beaconMenu.getPrimaryEffect()), "Speed is the primary");
+                            MobEffects.SPEED.equals(beaconMenu.getPrimaryEffect()), "Speed is the primary");
                     beaconMenu.clickMenuButton(player, buttonOf(ModFunctions.NO_HOSTILE_SPAWNS.getKey()));
-                    confirm(beaconMenu, MobEffects.MOVEMENT_SPEED, null);
+                    confirm(beaconMenu, MobEffects.SPEED, null);
                     helper.assertTrue(
                             SafeHavenApi.getFunction(level, beacon)
                                     .equals(Optional.of(ModFunctions.NO_HOSTILE_SPAWNS.getKey())),
                             "The power of the mod is the primary power");
                     helper.assertTrue(beaconMenu.getPrimaryEffect() == null, "The beacon has no Speed");
-                    confirm(beaconMenu, MobEffects.DAMAGE_BOOST, null);
+                    confirm(beaconMenu, MobEffects.STRENGTH, null);
                     helper.assertTrue(
                             beaconMenu.getPrimaryEffect() == null, "Strength needs the level 3: the server refuses it");
                     BeaconTestSupport.removeBeacon(helper);
@@ -232,11 +226,11 @@ public final class FunctionScreenGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(beaconMenu.getLevels() == 1, "The pyramid level must be 1"))
                 .thenExecute(() -> {
                     beaconMenu.clickMenuButton(player, buttonOf(TestFunctions.SECONDARY));
-                    confirm(beaconMenu, MobEffects.MOVEMENT_SPEED, null);
+                    confirm(beaconMenu, MobEffects.SPEED, null);
                     helper.assertTrue(
                             SafeHavenApi.getFunction(level, beacon).isEmpty(), "Level 1: the server refuses it");
                     helper.assertTrue(
-                            MobEffects.MOVEMENT_SPEED.equals(beaconMenu.getPrimaryEffect()), "Speed stays");
+                            MobEffects.SPEED.equals(beaconMenu.getPrimaryEffect()), "Speed stays");
                     for (int layer = 2; layer <= 4; layer++) {
                         BeaconTestSupport.addLayer(helper, layer);
                     }
@@ -244,12 +238,12 @@ public final class FunctionScreenGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(beaconMenu.getLevels() == 4, "The pyramid level must be 4"))
                 .thenExecute(() -> {
                     beaconMenu.clickMenuButton(player, buttonOf(TestFunctions.SECONDARY));
-                    confirm(beaconMenu, MobEffects.MOVEMENT_SPEED, MobEffects.REGENERATION);
+                    confirm(beaconMenu, MobEffects.SPEED, MobEffects.REGENERATION);
                     helper.assertTrue(
                             SafeHavenApi.getFunction(level, beacon).equals(Optional.of(TestFunctions.SECONDARY)),
                             "Level 4: the secondary power of the mod applies");
                     helper.assertTrue(
-                            MobEffects.MOVEMENT_SPEED.equals(beaconMenu.getPrimaryEffect()), "Speed stays primary");
+                            MobEffects.SPEED.equals(beaconMenu.getPrimaryEffect()), "Speed stays primary");
                     helper.assertTrue(beaconMenu.getSecondaryEffect() == null, "No Regeneration");
                     BeaconTestSupport.removeBeacon(helper);
                 })

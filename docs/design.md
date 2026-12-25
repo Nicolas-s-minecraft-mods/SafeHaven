@@ -1,6 +1,6 @@
 # SafeHaven design
 
-SafeHaven is a mod for Minecraft 1.21.1 (NeoForge). It gives more functions to the beacon, and an API so that other mods add functions to the beacon.
+SafeHaven is a mod for Minecraft 26.1.2 (NeoForge). It gives more functions to the beacon, and an API so that other mods add functions to the beacon.
 
 ## State
 
@@ -165,13 +165,18 @@ The mod has the API for other mods, the area of a beacon and the command for the
 - The game does not save the pyramid level and the beam. After a load of its chunk, a beacon scans its beam again, then calculates its pyramid level at the next update. Until then, an active beacon keeps its saved state and uses no consumable. A change of the function applies at once.
 - When a loaded chunk has no beacon at the position of an entry, the server removes the entry.
 
+### Files of the saved lists
+
+- The saved lists are `safehaven:beacons` and `safehaven:loaded_chunks`. The game keeps them in the folder `data/safehaven` of each dimension.
+- When a dimension has no saved list `safehaven:<name>`, the file `safehaven_<name>.dat`, then the file `beaconhold_<name>.dat`, gives the data. The folder of these files is `data`, `DIM-1/data` or `DIM1/data` of the world for the vanilla dimensions, and the folder `data` of the dimension for the other dimensions. The dimension then saves the data in its folder `data/safehaven`.
+- An attachment of a beacon is a compound tag. The beacon also reads an attachment of the mod that is a single value, for example a string.
+
 ### Ids of the namespace `beaconhold`
 
 Some worlds save the data of the mod with the namespace `beaconhold`. The mod reads these ids as the ids of the mod (class `LegacyIds`):
 
 - The registries of the attachments, of the menus and of the beacon functions have an alias `beaconhold:<path>` for each entry `safehaven:<path>`.
 - The beacons read a function id `beaconhold:<path>` as `safehaven:<path>`, in their attachments and in the saved list of the beacons.
-- When a dimension has no saved list `safehaven_beacons` or `safehaven_loaded_chunks`, the lists `beaconhold_beacons` and `beaconhold_loaded_chunks` give the data. The dimension then saves the data with the new name.
 - When the config file `safehaven-server.toml` or `safehaven-client.toml` does not exist, the mod copies `beaconhold-server.toml` or `beaconhold-client.toml` of the same folder. The folders are `config`, `defaultconfigs` and the folder `serverconfig` of the world.
 - The command `/beaconhold` is an alias of `/safehaven`.
 - The item tag `safehaven:beacon_consumables` contains the tag `#beaconhold:beacon_consumables` of a data pack, when the tag exists.

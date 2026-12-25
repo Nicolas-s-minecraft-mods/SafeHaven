@@ -1,7 +1,6 @@
 package io.github.nicolasgoyon.safehaven.gametest;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import io.github.nicolasgoyon.safehaven.SafeHaven;
 import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import io.github.nicolasgoyon.safehaven.config.SafeHavenConfig;
 import io.github.nicolasgoyon.safehaven.cost.BeaconStock;
@@ -15,22 +14,18 @@ import java.util.List;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.ForcedChunksSavedData;
+import net.minecraft.world.level.TicketStorage;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.common.NeoForgeMod;
 
 /** In-game tests of the function "loaded chunks". */
-@GameTestHolder(SafeHaven.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class LoadedChunksGameTests {
     private static final int TIMEOUT = 300;
 
@@ -43,14 +38,10 @@ public final class LoadedChunksGameTests {
         return beacon;
     }
 
-    /** Gives the chunks with a ticking ticket of a block in the NeoForge saved data. */
-    private static LongSet forcedTickingChunks(ServerLevel level) {
-        LongSet result = new LongOpenHashSet();
-        ForcedChunksSavedData data = level.getDataStorage().get(ForcedChunksSavedData.factory(), "chunks");
-        if (data != null) {
-            data.getBlockForcedChunks().getTickingChunks().values().forEach(result::addAll);
-        }
-        return result;
+    /** Tells if NeoForge has a ticket of a block with natural spawning for a chunk. */
+    private static boolean hasTicket(ServerLevel level, long chunk) {
+        return level.getDataStorage().computeIfAbsent(TicketStorage.TYPE).getTickets(chunk).stream()
+                .anyMatch(ticket -> ticket.getType() == NeoForgeMod.BLOCK_WITH_NATURAL_SPAWNING_TICKET.value());
     }
 
     /**
@@ -67,23 +58,22 @@ public final class LoadedChunksGameTests {
         assertChunks(helper, beacon, area.size());
         LongSet chunks = LoadedChunks.chunksOf(helper.getLevel(), beacon);
         for (ChunkPos chunk : area) {
-            helper.assertTrue(chunks.contains(chunk.toLong()), "The beacon must load each chunk of its area");
+            helper.assertTrue(chunks.contains(chunk.pack()), "The beacon must load each chunk of its area");
         }
     }
 
     private static void assertChunks(GameTestHelper helper, BlockPos beacon, int expected) {
         LongSet chunks = LoadedChunks.chunksOf(helper.getLevel(), beacon);
         helper.assertTrue(chunks.size() == expected, "Expected " + expected + " chunks, got " + chunks.size());
-        helper.assertTrue(chunks.contains(new ChunkPos(beacon).toLong()), "The chunk of the beacon must be loaded");
+        helper.assertTrue(chunks.contains(ChunkPos.containing(beacon).pack()), "The chunk of the beacon must be loaded");
         helper.assertTrue(
-                forcedTickingChunks(helper.getLevel()).containsAll(chunks), "NeoForge must have a ticket for each chunk");
+                chunks.longStream().allMatch(chunk -> hasTicket(helper.getLevel(), chunk)), "NeoForge must have a ticket for each chunk");
     }
 
     private static void assertNoChunk(GameTestHelper helper, BlockPos beacon, LongSet before) {
         helper.assertTrue(LoadedChunks.chunksOf(helper.getLevel(), beacon).isEmpty(), "The beacon must load no chunk");
-        LongSet forced = forcedTickingChunks(helper.getLevel());
         for (long chunk : before) {
-            helper.assertFalse(forced.contains(chunk), "NeoForge must have no ticket for the chunks of the beacon");
+            helper.assertFalse(hasTicket(helper.getLevel(), chunk), "NeoForge must have no ticket for the chunks of the beacon");
         }
     }
 
@@ -152,11 +142,11 @@ public final class LoadedChunksGameTests {
                     config.setMaxLoadedChunks(before);
                     assertChunks(helper, beacon, 3);
                     LongSet chunks = LoadedChunks.chunksOf(helper.getLevel(), beacon);
-                    ChunkPos center = new ChunkPos(beacon);
+                    ChunkPos center = ChunkPos.containing(beacon);
                     for (long chunk : chunks) {
-                        ChunkPos pos = new ChunkPos(chunk);
+                        ChunkPos pos = ChunkPos.unpack(chunk);
                         helper.assertTrue(
-                                Math.abs(pos.x - center.x) + Math.abs(pos.z - center.z) <= 1,
+                                Math.abs(pos.x() - center.x()) + Math.abs(pos.z() - center.z()) <= 1,
                                 "The beacon must keep its nearest chunks");
                     }
                     BeaconTestSupport.removeBeacon(helper);
@@ -178,11 +168,11 @@ public final class LoadedChunksGameTests {
                 .thenExecute(() -> {
                     chunks.addAll(LoadedChunks.chunksOf(level, beacon));
                     for (long chunk : chunks) {
-                        ChunkPos pos = new ChunkPos(chunk);
-                        LoadedChunks.CONTROLLER.forceChunk(level, beacon, pos.x, pos.z, false, true);
+                        ChunkPos pos = ChunkPos.unpack(chunk);
+                        LoadedChunks.CONTROLLER.forceChunk(level, beacon, pos.x(), pos.z(), false, true);
                     }
                     helper.assertFalse(
-                            forcedTickingChunks(level).contains(new ChunkPos(beacon).toLong()),
+                            hasTicket(level, ChunkPos.containing(beacon).pack()),
                             "The test must remove the tickets");
                     LoadedChunks.restore(level);
                     assertAreaChunks(helper, beacon, 1);
@@ -197,13 +187,13 @@ public final class LoadedChunksGameTests {
     public static void restoreReleasesTheChunksOfAMissingBeacon(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos missing = helper.absolutePos(BlockPos.ZERO).offset(4096, 0, 0);
-        ChunkPos chunk = new ChunkPos(missing);
-        LoadedChunks.CONTROLLER.forceChunk(level, missing, chunk.x, chunk.z, true, true);
-        LoadedChunksSavedData.get(level).set(missing, new LongOpenHashSet(new long[] {chunk.toLong()}));
-        helper.assertTrue(forcedTickingChunks(level).contains(chunk.toLong()), "The test must add a ticket");
+        ChunkPos chunk = ChunkPos.containing(missing);
+        LoadedChunks.CONTROLLER.forceChunk(level, missing, chunk.x(), chunk.z(), true, true);
+        LoadedChunksSavedData.get(level).set(missing, new LongOpenHashSet(new long[] {chunk.pack()}));
+        helper.assertTrue(hasTicket(level, chunk.pack()), "The test must add a ticket");
         LoadedChunks.restore(level);
         helper.assertTrue(LoadedChunks.chunksOf(level, missing).isEmpty(), "The saved list must have no chunk");
-        helper.assertFalse(forcedTickingChunks(level).contains(chunk.toLong()), "NeoForge must have no ticket");
+        helper.assertFalse(hasTicket(level, chunk.pack()), "NeoForge must have no ticket");
         helper.succeed();
     }
 
@@ -215,7 +205,7 @@ public final class LoadedChunksGameTests {
             }
         }
         helper.setBlock(relative, Blocks.BEACON);
-        BeaconBlockEntity entity = helper.getBlockEntity(relative);
+        BeaconBlockEntity entity = helper.getBlockEntity(relative, BeaconBlockEntity.class);
         BeaconStock.setStock(entity, new ItemStack(Items.AMETHYST_SHARD, 64));
         return helper.absolutePos(relative);
     }
@@ -269,7 +259,7 @@ public final class LoadedChunksGameTests {
                 .thenExecute(() -> {
                     config.setMaxLoadedChunks(before);
                     helper.assertTrue(
-                            forcedTickingChunks(level).containsAll(LoadedChunks.chunksOf(level, second)),
+                            LoadedChunks.chunksOf(level, second).longStream().allMatch(chunk -> hasTicket(level, chunk)),
                             "NeoForge must have a ticket for each chunk");
                     removeBeaconAt(helper, secondRelative);
                 })

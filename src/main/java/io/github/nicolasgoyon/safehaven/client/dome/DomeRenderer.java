@@ -1,8 +1,6 @@
 package io.github.nicolasgoyon.safehaven.client.dome;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -15,7 +13,8 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -40,8 +39,8 @@ public final class DomeRenderer {
      *
      * @param event the render event of the level
      */
-    public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || !SafeHavenConfig.CLIENT.domeEnabled()) {
+    public static void onRenderLevel(RenderLevelStageEvent.AfterTranslucentParticles event) {
+        if (!SafeHavenConfig.CLIENT.domeEnabled()) {
             return;
         }
         List<AreaSyncPayload.Area> areas = DomeAreas.get();
@@ -50,7 +49,8 @@ public final class DomeRenderer {
         if (areas.isEmpty() || level == null) {
             return;
         }
-        Vec3 camera = event.getCamera().getPosition();
+        CameraRenderState cameraState = event.getLevelRenderState().cameraRenderState;
+        Vec3 camera = cameraState.pos;
         PoseStack poseStack = event.getPoseStack();
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
@@ -62,18 +62,11 @@ public final class DomeRenderer {
             addDome(buffer, pose, level, area, camera, feetY, style);
         }
         double renderDistance = minecraft.options.getEffectiveRenderDistance() * 16.0;
-        addShells(buffer, pose, areas, camera, minecraft.gameRenderer.getDepthFar(), renderDistance, style);
+        addShells(buffer, pose, areas, camera, cameraState.depthFar, renderDistance, style);
         MeshData mesh = buffer.build();
         if (mesh != null) {
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.disableCull();
-            RenderSystem.depthMask(false);
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
-            BufferUploader.drawWithShader(mesh);
-            RenderSystem.depthMask(true);
-            RenderSystem.enableCull();
-            RenderSystem.disableBlend();
+            // This type blends the colors, has no culling and does not write the depth.
+            RenderTypes.debugQuads().draw(mesh);
         }
         poseStack.popPose();
     }

@@ -13,8 +13,6 @@
  * <p>Only the classes of this package are the API. The other packages of the mod can change in each version.
  */
 @ParametersAreNonnullByDefault
-@MethodsReturnNonnullByDefault
 package io.github.nicolasgoyon.safehaven.api;
 
 import javax.annotation.ParametersAreNonnullByDefault;
-import net.minecraft.MethodsReturnNonnullByDefault;

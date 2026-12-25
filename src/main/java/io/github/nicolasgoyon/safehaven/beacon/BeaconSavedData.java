@@ -1,5 +1,6 @@
 package io.github.nicolasgoyon.safehaven.beacon;
 
+import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import io.github.nicolasgoyon.safehaven.config.AreaRadii;
 import io.github.nicolasgoyon.safehaven.registry.LegacyIds;
 import java.util.ArrayList;
@@ -11,20 +12,20 @@ import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 /** The saved list of the beacons with a function, for one dimension. */
 public final class BeaconSavedData extends SavedData {
-    private static final String NAME = "safehaven_beacons";
     private static final String TAG_BEACONS = "beacons";
 
-    /** The factory of the saved lists. */
-    public static final Factory<BeaconSavedData> FACTORY = new Factory<>(BeaconSavedData::new, BeaconSavedData::load);
+    /** The type of the saved lists. */
+    public static final SavedDataType<BeaconSavedData> TYPE =
+            type(Identifier.fromNamespaceAndPath(SafeHavenApi.MOD_ID, "beacons"));
 
     private final Map<BlockPos, BeaconRecord> beacons = new LinkedHashMap<>();
 
@@ -42,14 +43,24 @@ public final class BeaconSavedData extends SavedData {
      * @return the saved list
      */
     public static BeaconSavedData get(ServerLevel level) {
-        return LegacyIds.computeIfAbsent(level.getDataStorage(), FACTORY, NAME);
+        return LegacyIds.computeIfAbsent(level, TYPE);
     }
 
-    private static BeaconSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
+    /**
+     * Makes the type of a saved list.
+     *
+     * @param id the id of the list. It gives the path of the file.
+     * @return the type
+     */
+    public static SavedDataType<BeaconSavedData> type(Identifier id) {
+        return new SavedDataType<>(
+                id, BeaconSavedData::new, CompoundTag.CODEC.xmap(BeaconSavedData::load, BeaconSavedData::save));
+    }
+
+    private static BeaconSavedData load(CompoundTag tag) {
         BeaconSavedData data = new BeaconSavedData();
-        ListTag list = tag.getList(TAG_BEACONS, Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) {
-            BeaconRecord beacon = BeaconRecord.load(list.getCompound(i));
+        for (CompoundTag entry : tag.getListOrEmpty(TAG_BEACONS).compoundStream().toList()) {
+            BeaconRecord beacon = BeaconRecord.load(entry);
             if (beacon != null) {
                 data.beacons.put(beacon.pos(), beacon);
             }
@@ -57,12 +68,12 @@ public final class BeaconSavedData extends SavedData {
         return data;
     }
 
-    @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    private CompoundTag save() {
         ListTag list = new ListTag();
         for (BeaconRecord beacon : beacons.values()) {
             list.add(beacon.save());
         }
+        CompoundTag tag = new CompoundTag();
         tag.put(TAG_BEACONS, list);
         return tag;
     }

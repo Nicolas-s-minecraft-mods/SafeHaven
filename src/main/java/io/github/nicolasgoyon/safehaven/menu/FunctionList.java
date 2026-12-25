@@ -23,7 +23,7 @@ public final class FunctionList {
      */
     public static List<ResourceKey<BeaconFunction>> sorted() {
         return ModRegistries.FUNCTIONS.registryKeySet().stream()
-                .sorted(Comparator.comparing(ResourceKey::location))
+                .sorted(Comparator.comparing(ResourceKey::identifier))
                 .toList();
     }
 
@@ -46,7 +46,7 @@ public final class FunctionList {
     public static List<ResourceKey<BeaconFunction>> sorted(PowerSlot slot) {
         return sorted().stream()
                 .filter(key -> {
-                    BeaconFunction function = ModRegistries.FUNCTIONS.get(key);
+                    BeaconFunction function = ModRegistries.FUNCTIONS.getValue(key);
                     return function != null && function.slot() == slot;
                 })
                 .toList();

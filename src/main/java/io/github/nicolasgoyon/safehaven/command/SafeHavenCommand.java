@@ -20,12 +20,12 @@ import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
-import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import net.neoforged.neoforge.common.NeoForge;
@@ -60,7 +60,7 @@ public final class SafeHavenCommand {
      */
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         LiteralCommandNode<CommandSourceStack> node = dispatcher.register(Commands.literal(SafeHavenApi.MOD_ID)
-                .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(powerCommands("power"))
                 .then(powerCommands("function"))
                 .then(Commands.literal("chunks")
@@ -71,7 +71,7 @@ public final class SafeHavenCommand {
                                                 IntegerArgumentType.integer(0, SafeHavenConfig.MAX_LOADED_CHUNKS))
                                         .executes(SafeHavenCommand::setLimit)))));
         dispatcher.register(Commands.literal(LegacyIds.NAMESPACE)
-                .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .redirect(node));
     }
 
@@ -88,7 +88,7 @@ public final class SafeHavenCommand {
                         .then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(SafeHavenCommand::get)))
                 .then(Commands.literal("set")
                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
-                                .then(Commands.argument("function", ResourceLocationArgument.id())
+                                .then(Commands.argument("function", IdentifierArgument.id())
                                         .suggests((context, builder) -> SharedSuggestionProvider.suggestResource(
                                                 ModRegistries.FUNCTIONS.keySet(), builder))
                                         .executes(SafeHavenCommand::set))))
@@ -112,7 +112,7 @@ public final class SafeHavenCommand {
         ServerLevel level = context.getSource().getLevel();
         BlockPos pos = BlockPosArgument.getLoadedBlockPos(context, "pos");
         // The registry gives the id of an alias, for example the id of a function in a saved command.
-        ResourceLocation id = ModRegistries.FUNCTIONS.resolve(ResourceLocationArgument.getId(context, "function"));
+        Identifier id = ModRegistries.FUNCTIONS.resolve(IdentifierArgument.getId(context, "function"));
         if (!ModRegistries.FUNCTIONS.containsKey(id)) {
             throw UNKNOWN_FUNCTION.create(id.toString());
         }
