@@ -1,5 +1,6 @@
 package io.github.nicolasgoyon.safehaven.cost;
 
+import io.github.nicolasgoyon.safehaven.registry.ModRegistries;
 import java.util.function.Predicate;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
@@ -7,13 +8,15 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemStackResourceHandler;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 /**
  * The item capability of a beacon: one slot for the stock of the consumable. Hoppers and the pipes of other mods can
  * put consumable items into the stock, from all the sides. They cannot take items out.
  */
-public final class StockItemHandler implements IItemHandler {
+public final class StockItemHandler extends ItemStackResourceHandler {
     private final BeaconBlockEntity beacon;
     private final Predicate<ItemStack> consumable;
 
@@ -44,52 +47,37 @@ public final class StockItemHandler implements IItemHandler {
      */
     public static void register(IEventBus modEventBus) {
         modEventBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(
-                Capabilities.ItemHandler.BLOCK, BlockEntityType.BEACON, (beacon, side) -> new StockItemHandler(beacon)));
+                Capabilities.Item.BLOCK, BlockEntityType.BEACON, (beacon, side) -> new StockItemHandler(beacon)));
     }
 
     @Override
-    public int getSlots() {
-        return 1;
+    protected ItemStack getStack() {
+        return BeaconStock.stock(beacon);
     }
 
     @Override
-    public ItemStack getStackInSlot(int slot) {
-        return slot == 0 ? BeaconStock.stock(beacon) : ItemStack.EMPTY;
+    protected void setStack(ItemStack stack) {
+        beacon.setData(ModRegistries.BEACON_STOCK, stack);
     }
 
     @Override
-    public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-        if (stack.isEmpty() || !isItemValid(slot, stack)) {
-            return stack;
-        }
-        ItemStack stock = BeaconStock.stock(beacon);
-        if (!stock.isEmpty() && !ItemStack.isSameItemSameComponents(stock, stack)) {
-            return stack;
-        }
-        int limit = Math.min(getSlotLimit(slot), stack.getMaxStackSize());
-        int accepted = Math.min(limit - stock.getCount(), stack.getCount());
-        if (accepted <= 0) {
-            return stack;
-        }
-        if (!simulate) {
-            BeaconStock.setStock(beacon, stack.copyWithCount(stock.getCount() + accepted));
-        }
-        return stack.copyWithCount(stack.getCount() - accepted);
+    protected void onRootCommit(ItemStack originalState) {
+        BeaconStock.setChanged(beacon);
     }
 
     /** Gives no item: a hopper or a pipe cannot take the stock out of a beacon. */
     @Override
-    public ItemStack extractItem(int slot, int amount, boolean simulate) {
-        return ItemStack.EMPTY;
+    public int extract(int index, ItemResource resource, int amount, TransactionContext transaction) {
+        return 0;
     }
 
     @Override
-    public int getSlotLimit(int slot) {
-        return CostRules.STACK_SIZE;
+    protected int getCapacity(ItemResource resource) {
+        return Math.min(CostRules.STACK_SIZE, super.getCapacity(resource));
     }
 
     @Override
-    public boolean isItemValid(int slot, ItemStack stack) {
-        return slot == 0 && consumable.test(stack);
+    protected boolean isValid(ItemResource resource) {
+        return consumable.test(resource.toStack());
     }
 }

@@ -1,6 +1,5 @@
 package io.github.nicolasgoyon.safehaven.gametest;
 
-import io.github.nicolasgoyon.safehaven.SafeHaven;
 import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import io.github.nicolasgoyon.safehaven.config.SafeHavenConfig;
 import io.github.nicolasgoyon.safehaven.config.ServerOptionChanges;
@@ -11,16 +10,11 @@ import io.github.nicolasgoyon.safehaven.network.AreaSync;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** In-game tests of a change of the server options while the beacons are active. */
-@GameTestHolder(SafeHaven.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class OptionsGameTests {
     private static final int TIMEOUT = 300;
 
@@ -47,7 +41,7 @@ public final class OptionsGameTests {
                 chunks.size() == area.size(),
                 "Radius " + radius + ": expected " + area.size() + " chunks, got " + chunks.size());
         for (ChunkPos chunk : area) {
-            helper.assertTrue(chunks.contains(chunk.toLong()), "The beacon must load each chunk of its area");
+            helper.assertTrue(chunks.contains(chunk.pack()), "The beacon must load each chunk of its area");
         }
     }
 
@@ -106,7 +100,7 @@ public final class OptionsGameTests {
                         LongSet chunks = LoadedChunks.chunksOf(level, beacon);
                         helper.assertTrue(chunks.size() == 2, "Expected 2 chunks, got " + chunks.size());
                         helper.assertTrue(
-                                chunks.contains(new ChunkPos(beacon).toLong()), "The beacon keeps its own chunk");
+                                chunks.contains(ChunkPos.containing(beacon).pack()), "The beacon keeps its own chunk");
                         helper.assertTrue(isActive(level, beacon), "The beacon stays active");
                     } finally {
                         config.setMaxLoadedChunks(before);

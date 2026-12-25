@@ -94,7 +94,7 @@ public abstract class BeaconMenuMixin extends AbstractContainerMenu implements B
             Holder<MobEffect> secondary = secondaryEffect.orElse(null);
             Optional<ResourceKey<BeaconFunction>> power =
                     safehaven$functions.chosenPower(BeaconTracker.getFunction(serverLevel, pos));
-            BeaconFunction function = power.map(ModRegistries.FUNCTIONS::get).orElse(null);
+            BeaconFunction function = power.map(ModRegistries.FUNCTIONS::getValue).orElse(null);
             PowerSelectionRule.Selection selection = PowerSelectionRule.resolve(
                     beaconData.get(0),
                     VanillaPowers.primaryRow(primary),

@@ -3,13 +3,17 @@ package io.github.nicolasgoyon.safehaven.gametest;
 import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import io.github.nicolasgoyon.safehaven.cost.BeaconStock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.BeaconMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
+import net.minecraft.world.level.storage.TagValueInput;
 
 /** Builds beacons in the GameTests. The template {@code safehaven:beacon} has a size of 5 × 6 × 5 blocks. */
 final class BeaconTestSupport {
@@ -54,7 +58,7 @@ final class BeaconTestSupport {
      * @return the beacon
      */
     static BeaconBlockEntity beaconEntity(GameTestHelper helper) {
-        return helper.getBlockEntity(BEACON);
+        return helper.getBlockEntity(BEACON, BeaconBlockEntity.class);
     }
 
     /**
@@ -66,6 +70,17 @@ final class BeaconTestSupport {
      */
     static BeaconMenu openMenu(GameTestHelper helper, Player player) {
         return (BeaconMenu) beaconEntity(helper).createMenu(0, player.getInventory(), player);
+    }
+
+    /**
+     * Loads the data of the beacon from a tag, as when the game loads its chunk.
+     *
+     * @param beacon the beacon
+     * @param tag the data
+     * @param registries the registries of the level
+     */
+    static void load(BeaconBlockEntity beacon, CompoundTag tag, HolderLookup.Provider registries) {
+        beacon.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag));
     }
 
     /**

@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * The server tells a player in the area of an active beacon that the stock of the beacon is low.
@@ -17,7 +17,7 @@ import net.minecraft.resources.ResourceLocation;
 public record LowStockPayload(BlockPos pos, int remainingTicks) implements CustomPacketPayload {
     /** The type of the payload. */
     public static final Type<LowStockPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(SafeHavenApi.MOD_ID, "low_stock"));
+            new Type<>(Identifier.fromNamespaceAndPath(SafeHavenApi.MOD_ID, "low_stock"));
 
     /** The codec of the payload. */
     public static final StreamCodec<ByteBuf, LowStockPayload> STREAM_CODEC = StreamCodec.composite(

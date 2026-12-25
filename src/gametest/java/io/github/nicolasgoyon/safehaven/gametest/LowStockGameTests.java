@@ -1,22 +1,16 @@
 package io.github.nicolasgoyon.safehaven.gametest;
 
-import io.github.nicolasgoyon.safehaven.SafeHaven;
 import io.github.nicolasgoyon.safehaven.beacon.BeaconTracker;
 import io.github.nicolasgoyon.safehaven.cost.LowStockWarnings;
 import io.github.nicolasgoyon.safehaven.registry.ModRegistries;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** In-game tests of the warning for a low stock. */
-@GameTestHolder(SafeHaven.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class LowStockGameTests {
     private static final int TIMEOUT = 300;
 
@@ -30,10 +24,10 @@ public final class LowStockGameTests {
     private static Player addPlayer(GameTestHelper helper, BlockPos beacon) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = beacon.offset(10, 0, 0);
-        ChunkPos chunk = new ChunkPos(pos);
-        level.setChunkForced(chunk.x, chunk.z, true);
+        ChunkPos chunk = ChunkPos.containing(pos);
+        level.setChunkForced(chunk.x(), chunk.z(), true);
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        player.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0.0F, 0.0F);
+        player.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0.0F, 0.0F);
         player.setNoGravity(true);
         level.addFreshEntity(player);
         return player;
@@ -41,8 +35,8 @@ public final class LowStockGameTests {
 
     private static void cleanUp(GameTestHelper helper, Player player) {
         player.discard();
-        ChunkPos chunk = new ChunkPos(player.blockPosition());
-        helper.getLevel().setChunkForced(chunk.x, chunk.z, false);
+        ChunkPos chunk = ChunkPos.containing(player.blockPosition());
+        helper.getLevel().setChunkForced(chunk.x(), chunk.z(), false);
         BeaconTestSupport.removeBeacon(helper);
     }
 

@@ -7,7 +7,6 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.ChunkPos;
 import org.junit.jupiter.api.Test;
@@ -17,14 +16,14 @@ class LoadedChunksSavedDataTest {
     void saveAndLoadKeepTheChunksOfEachBeacon() {
         BlockPos first = new BlockPos(10, 70, -20);
         BlockPos second = new BlockPos(-300, 5, 400);
-        LongSet firstChunks = new LongOpenHashSet(new long[] {new ChunkPos(0, -2).toLong(), new ChunkPos(1, -2).toLong()});
-        LongSet secondChunks = new LongOpenHashSet(new long[] {new ChunkPos(-19, 25).toLong()});
+        LongSet firstChunks = new LongOpenHashSet(new long[] {new ChunkPos(0, -2).pack(), new ChunkPos(1, -2).pack()});
+        LongSet secondChunks = new LongOpenHashSet(new long[] {new ChunkPos(-19, 25).pack()});
         LoadedChunksSavedData data = new LoadedChunksSavedData();
         data.set(first, firstChunks);
         data.set(second, secondChunks);
 
-        CompoundTag tag = data.save(new CompoundTag(), RegistryAccess.EMPTY);
-        LoadedChunksSavedData loaded = LoadedChunksSavedData.load(tag, RegistryAccess.EMPTY);
+        CompoundTag tag = data.save();
+        LoadedChunksSavedData loaded = LoadedChunksSavedData.load(tag);
 
         assertEquals(List.of(first, second), loaded.positions());
         assertEquals(firstChunks, loaded.get(first));

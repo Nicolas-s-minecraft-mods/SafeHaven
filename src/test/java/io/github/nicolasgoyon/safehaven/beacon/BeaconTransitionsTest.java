@@ -4,15 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 class BeaconTransitionsTest {
     private static final BlockPos POS = new BlockPos(1, 2, 3);
-    private static final ResourceLocation A = ResourceLocation.fromNamespaceAndPath("safehaven", "a");
-    private static final ResourceLocation B = ResourceLocation.fromNamespaceAndPath("safehaven", "b");
+    private static final Identifier A = Identifier.fromNamespaceAndPath("safehaven", "a");
+    private static final Identifier B = Identifier.fromNamespaceAndPath("safehaven", "b");
 
-    private static BeaconRecord record(int level, boolean active, ResourceLocation function) {
+    private static BeaconRecord record(int level, boolean active, Identifier function) {
         return new BeaconRecord(POS, level, active, function);
     }
 

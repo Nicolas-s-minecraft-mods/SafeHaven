@@ -2,7 +2,7 @@ package io.github.nicolasgoyon.safehaven.cost;
 
 import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 
@@ -13,7 +13,7 @@ public final class ModTags {
      * shard, prismarine crystals and nether quartz.
      */
     public static final TagKey<Item> CONSUMABLES =
-            TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(SafeHavenApi.MOD_ID, "beacon_consumables"));
+            TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(SafeHavenApi.MOD_ID, "beacon_consumables"));
 
     private ModTags() {
     }

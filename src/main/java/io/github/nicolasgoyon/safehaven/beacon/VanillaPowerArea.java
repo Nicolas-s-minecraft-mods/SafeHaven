@@ -44,7 +44,7 @@ public final class VanillaPowerArea {
      */
     public static List<Player> playersInArea(Level level, BlockPos center, int radius) {
         BeaconArea area = new BeaconArea(center, radius);
-        AABB box = searchBox(center, radius, level.getMinBuildHeight(), level.getMaxBuildHeight());
+        AABB box = searchBox(center, radius, level.getMinY(), level.getMaxY() + 1);
         return level.getEntitiesOfClass(Player.class, box, player -> !player.isSpectator()
                 && area.contains(player.blockPosition()));
     }
