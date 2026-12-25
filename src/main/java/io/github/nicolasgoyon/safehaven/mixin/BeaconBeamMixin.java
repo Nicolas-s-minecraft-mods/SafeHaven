@@ -2,6 +2,7 @@ package io.github.nicolasgoyon.safehaven.mixin;
 
 import io.github.nicolasgoyon.safehaven.beacon.BeaconPower;
 import java.util.List;
+import net.minecraft.world.level.block.entity.BeaconBeamOwner;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(BeaconBlockEntity.class)
 public abstract class BeaconBeamMixin {
     @Inject(method = "getBeamSections", at = @At("HEAD"), cancellable = true)
-    private void safehaven$hideBeam(CallbackInfoReturnable<List<BeaconBlockEntity.BeaconBeamSection>> info) {
+    private void safehaven$hideBeam(CallbackInfoReturnable<List<BeaconBeamOwner.Section>> info) {
         BeaconBlockEntity self = (BeaconBlockEntity) (Object) this;
         if (self.getLevel() != null && self.getLevel().isClientSide() && BeaconPower.isOff(self)) {
             info.setReturnValue(List.of());

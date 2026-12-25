@@ -7,7 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * The areas that the client shows as energy domes: the active beacons near the player, with a function that shows its
@@ -18,7 +18,7 @@ import net.minecraft.resources.ResourceLocation;
 public record AreaSyncPayload(List<Area> areas) implements CustomPacketPayload {
     /** The type of the payload. */
     public static final Type<AreaSyncPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(SafeHavenApi.MOD_ID, "areas"));
+            new Type<>(Identifier.fromNamespaceAndPath(SafeHavenApi.MOD_ID, "areas"));
 
     /** The maximum number of areas in one payload. */
     public static final int MAX_AREAS = 4096;

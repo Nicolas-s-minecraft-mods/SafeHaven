@@ -86,7 +86,7 @@ public abstract class BeaconPowersMixin {
             @Nullable Holder<MobEffect> primaryEffect,
             @Nullable Holder<MobEffect> secondaryEffect,
             CallbackInfo info) {
-        if (level.isClientSide
+        if (level.isClientSide()
                 || primaryEffect != null
                 || secondaryEffect == null
                 || beaconLevel < PowerSelectionRule.SECONDARY_LEVEL) {

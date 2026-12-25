@@ -1,20 +1,30 @@
 package io.github.nicolasgoyon.safehaven.cost;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.nicolasgoyon.safehaven.testing.TestComponents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class StockItemHandlerTest {
     private BeaconBlockEntity beacon;
     private StockItemHandler handler;
+
+    @BeforeAll
+    static void bindComponents() {
+        TestComponents.bind();
+    }
 
     @BeforeEach
     void makeBeacon() {
@@ -23,50 +33,58 @@ class StockItemHandlerTest {
                 beacon, stack -> stack.is(Items.QUARTZ) || stack.is(Items.AMETHYST_SHARD));
     }
 
+    /** Inserts items in a transaction, and gives the number of items that the stock accepts. */
+    private int insert(Item item, int amount, boolean commit) {
+        try (Transaction transaction = Transaction.openRoot()) {
+            int inserted = handler.insert(0, ItemResource.of(item), amount, transaction);
+            if (commit) {
+                transaction.commit();
+            }
+            return inserted;
+        }
+    }
+
     @Test
     void consumableGoesIntoAnEmptyStock() {
-        ItemStack rest = handler.insertItem(0, new ItemStack(Items.QUARTZ, 5), false);
-        assertTrue(rest.isEmpty());
+        assertEquals(5, insert(Items.QUARTZ, 5, true));
         assertEquals(5, BeaconStock.stock(beacon).getCount());
         assertTrue(BeaconStock.stock(beacon).is(Items.QUARTZ));
     }
 
     @Test
-    void simulationChangesNothing() {
-        ItemStack rest = handler.insertItem(0, new ItemStack(Items.QUARTZ, 5), true);
-        assertTrue(rest.isEmpty());
-        assertTrue(BeaconStock.stock(beacon).isEmpty());
+    void transactionWithNoCommitChangesNothing() {
+        BeaconStock.setStock(beacon, new ItemStack(Items.QUARTZ, 7));
+        assertEquals(5, insert(Items.QUARTZ, 5, false));
+        assertEquals(7, BeaconStock.stock(beacon).getCount());
     }
 
     @Test
     void stockHoldsOneStackOfOneItem() {
         BeaconStock.setStock(beacon, new ItemStack(Items.QUARTZ, 60));
-        ItemStack rest = handler.insertItem(0, new ItemStack(Items.QUARTZ, 10), false);
-        assertEquals(6, rest.getCount());
+        assertEquals(4, insert(Items.QUARTZ, 10, true));
         assertEquals(64, BeaconStock.stock(beacon).getCount());
 
-        ItemStack other = new ItemStack(Items.AMETHYST_SHARD, 3);
         BeaconStock.setStock(beacon, new ItemStack(Items.QUARTZ, 1));
-        assertSame(other, handler.insertItem(0, other, false), "A second item type stays out");
+        assertEquals(0, insert(Items.AMETHYST_SHARD, 3, true), "A second item type stays out");
         assertEquals(1, BeaconStock.stock(beacon).getCount());
     }
 
     @Test
-    void otherItemsAndOtherSlotsStayOut() {
-        ItemStack dirt = new ItemStack(Items.DIRT, 4);
-        assertSame(dirt, handler.insertItem(0, dirt, false));
-        ItemStack quartz = new ItemStack(Items.QUARTZ, 4);
-        assertSame(quartz, handler.insertItem(1, quartz, false));
+    void otherItemsStayOut() {
+        assertEquals(0, insert(Items.DIRT, 4, true));
+        assertFalse(handler.isValid(0, ItemResource.of(Items.DIRT)));
         assertTrue(BeaconStock.stock(beacon).isEmpty());
     }
 
     @Test
     void nothingComesOut() {
         BeaconStock.setStock(beacon, new ItemStack(Items.QUARTZ, 20));
-        assertTrue(handler.extractItem(0, 64, false).isEmpty());
-        assertTrue(handler.extractItem(0, 64, true).isEmpty());
+        try (Transaction transaction = Transaction.openRoot()) {
+            assertEquals(0, handler.extract(0, ItemResource.of(Items.QUARTZ), 64, transaction));
+            transaction.commit();
+        }
         assertEquals(20, BeaconStock.stock(beacon).getCount());
-        assertEquals(1, handler.getSlots());
-        assertEquals(20, handler.getStackInSlot(0).getCount());
+        assertEquals(1, handler.size());
+        assertEquals(20, handler.getAmountAsInt(0));
     }
 }

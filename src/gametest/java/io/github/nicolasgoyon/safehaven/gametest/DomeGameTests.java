@@ -1,6 +1,5 @@
 package io.github.nicolasgoyon.safehaven.gametest;
 
-import io.github.nicolasgoyon.safehaven.SafeHaven;
 import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import io.github.nicolasgoyon.safehaven.beacon.BeaconPower;
 import io.github.nicolasgoyon.safehaven.beacon.BeaconTracker;
@@ -13,19 +12,14 @@ import io.github.nicolasgoyon.safehaven.network.AreaSyncPayload;
 import io.github.nicolasgoyon.safehaven.network.AreaVisibility;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** In-game tests of the areas that the server sends to the clients for the energy domes. */
-@GameTestHolder(SafeHaven.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class DomeGameTests {
     private static final int TIMEOUT = 300;
 

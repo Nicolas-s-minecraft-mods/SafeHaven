@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
@@ -25,8 +25,8 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
  */
 @EnabledIfEnvironmentVariable(named = "SAFEHAVEN_BENCHMARK", matches = "true")
 class AreaIndexBenchmarkTest {
-    private static final ResourceLocation FUNCTION = ResourceLocation.fromNamespaceAndPath("safehaven", "a");
-    private static final ResourceLocation OTHER = ResourceLocation.fromNamespaceAndPath("safehaven", "b");
+    private static final Identifier FUNCTION = Identifier.fromNamespaceAndPath("safehaven", "a");
+    private static final Identifier OTHER = Identifier.fromNamespaceAndPath("safehaven", "b");
     private static final int SIDE = 20_000;
     private static final int QUERIES = 200_000;
 

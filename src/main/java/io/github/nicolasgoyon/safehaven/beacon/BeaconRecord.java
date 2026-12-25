@@ -4,8 +4,9 @@ import io.github.nicolasgoyon.safehaven.registry.LegacyIds;
 import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * The saved state of a beacon with a function.
@@ -17,7 +18,7 @@ import net.minecraft.resources.ResourceLocation;
  * @param owner the player that placed the beacon, or {@code null} if no player is known
  */
 public record BeaconRecord(
-        BlockPos pos, int pyramidLevel, boolean active, ResourceLocation function, @Nullable UUID owner) {
+        BlockPos pos, int pyramidLevel, boolean active, Identifier function, @Nullable UUID owner) {
     private static final String TAG_POS = "pos";
     private static final String TAG_LEVEL = "pyramid_level";
     private static final String TAG_ACTIVE = "active";
@@ -37,7 +38,7 @@ public record BeaconRecord(
      * @param active true if the function is active
      * @param function the id of the function
      */
-    public BeaconRecord(BlockPos pos, int pyramidLevel, boolean active, ResourceLocation function) {
+    public BeaconRecord(BlockPos pos, int pyramidLevel, boolean active, Identifier function) {
         this(pos, pyramidLevel, active, function, null);
     }
 
@@ -67,7 +68,7 @@ public record BeaconRecord(
         tag.putBoolean(TAG_ACTIVE, active);
         tag.putString(TAG_FUNCTION, function.toString());
         if (owner != null) {
-            tag.putUUID(TAG_OWNER, owner);
+            tag.store(TAG_OWNER, UUIDUtil.CODEC, owner);
         }
         return tag;
     }
@@ -80,16 +81,16 @@ public record BeaconRecord(
      */
     @Nullable
     public static BeaconRecord load(CompoundTag tag) {
-        ResourceLocation id = ResourceLocation.tryParse(tag.getString(TAG_FUNCTION));
+        Identifier id = tag.getString(TAG_FUNCTION).map(Identifier::tryParse).orElse(null);
         if (id == null) {
             return null;
         }
-        ResourceLocation function = LegacyIds.migrate(id);
+        Identifier function = LegacyIds.migrate(id);
         return new BeaconRecord(
-                BlockPos.of(tag.getLong(TAG_POS)),
-                tag.getInt(TAG_LEVEL),
-                tag.getBoolean(TAG_ACTIVE),
+                BlockPos.of(tag.getLongOr(TAG_POS, 0L)),
+                tag.getIntOr(TAG_LEVEL, 0),
+                tag.getBooleanOr(TAG_ACTIVE, false),
                 function,
-                tag.hasUUID(TAG_OWNER) ? tag.getUUID(TAG_OWNER) : null);
+                tag.read(TAG_OWNER, UUIDUtil.CODEC).orElse(null));
     }
 }

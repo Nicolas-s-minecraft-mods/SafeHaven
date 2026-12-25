@@ -8,8 +8,8 @@ import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -21,22 +21,22 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class TestFunctions {
     /** A function with no effect. Only the GameTests use it. */
     public static final ResourceKey<BeaconFunction> TEST = ResourceKey.create(
-            SafeHavenApi.FUNCTION_REGISTRY_KEY, ResourceLocation.fromNamespaceAndPath(SafeHaven.MOD_ID, "test"));
+            SafeHavenApi.FUNCTION_REGISTRY_KEY, Identifier.fromNamespaceAndPath(SafeHaven.MOD_ID, "test"));
 
     /** A function with no effect and no energy dome. Only the GameTests use it. */
     public static final ResourceKey<BeaconFunction> NO_AREA = ResourceKey.create(
             SafeHavenApi.FUNCTION_REGISTRY_KEY,
-            ResourceLocation.fromNamespaceAndPath(SafeHaven.MOD_ID, "test_no_area"));
+            Identifier.fromNamespaceAndPath(SafeHaven.MOD_ID, "test_no_area"));
 
     /** A primary power with the minimum pyramid level 2. Only the GameTests use it. */
     public static final ResourceKey<BeaconFunction> LEVEL_TWO = ResourceKey.create(
             SafeHavenApi.FUNCTION_REGISTRY_KEY,
-            ResourceLocation.fromNamespaceAndPath(SafeHaven.MOD_ID, "test_level_two"));
+            Identifier.fromNamespaceAndPath(SafeHaven.MOD_ID, "test_level_two"));
 
     /** A secondary power. Only the GameTests use it. */
     public static final ResourceKey<BeaconFunction> SECONDARY = ResourceKey.create(
             SafeHavenApi.FUNCTION_REGISTRY_KEY,
-            ResourceLocation.fromNamespaceAndPath(SafeHaven.MOD_ID, "test_secondary"));
+            Identifier.fromNamespaceAndPath(SafeHaven.MOD_ID, "test_secondary"));
 
     private static final List<BeaconFunctionEvent> EVENTS = new ArrayList<>();
 

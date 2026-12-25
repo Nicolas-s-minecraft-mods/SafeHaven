@@ -2,10 +2,10 @@ package io.github.nicolasgoyon.safehaven.api;
 
 import java.util.Objects;
 import java.util.function.Supplier;
-import net.minecraft.Util;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
@@ -102,7 +102,7 @@ public final class BeaconFunction {
      * @param id the id of the function
      * @return the key {@code beacon_function.<namespace>.<path>}
      */
-    public static String descriptionId(ResourceLocation id) {
+    public static String descriptionId(Identifier id) {
         return Util.makeDescriptionId("beacon_function", id);
     }
 
@@ -113,7 +113,7 @@ public final class BeaconFunction {
      * @return the name of the function
      */
     public static Component name(ResourceKey<BeaconFunction> function) {
-        return Component.translatable(descriptionId(function.location()));
+        return Component.translatable(descriptionId(function.identifier()));
     }
 
     /** A builder of a {@link BeaconFunction}. */

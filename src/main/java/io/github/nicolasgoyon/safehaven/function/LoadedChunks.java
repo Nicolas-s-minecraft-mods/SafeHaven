@@ -17,7 +17,7 @@ import java.util.Objects;
 import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -41,7 +41,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class LoadedChunks {
     /** The controller of the chunk tickets of the beacons. */
     public static final TicketController CONTROLLER = new TicketController(
-            ResourceLocation.fromNamespaceAndPath(SafeHavenApi.MOD_ID, "beacon"), LoadedChunks::validateTickets);
+            Identifier.fromNamespaceAndPath(SafeHavenApi.MOD_ID, "beacon"), LoadedChunks::validateTickets);
 
     /** True when a beacon released chunks in this tick. The server then gives the free capacity at the end of the tick. */
     private static boolean rebalancePending;
@@ -94,8 +94,8 @@ public final class LoadedChunks {
             LongSet chunks = data.get(pos);
             if (chunks != null) {
                 for (LongIterator it = chunks.iterator(); it.hasNext(); ) {
-                    ChunkPos chunk = new ChunkPos(it.nextLong());
-                    CONTROLLER.forceChunk(level, pos, chunk.x, chunk.z, true, true);
+                    ChunkPos chunk = ChunkPos.unpack(it.nextLong());
+                    CONTROLLER.forceChunk(level, pos, chunk.x(), chunk.z(), true, true);
                 }
             }
         }
@@ -132,8 +132,8 @@ public final class LoadedChunks {
                 config.maxChunksPerPlayer());
         LongSet chunks = new LongOpenHashSet();
         for (ChunkPos chunk : wanted.subList(0, allowed)) {
-            CONTROLLER.forceChunk(level, beacon.pos(), chunk.x, chunk.z, true, true);
-            chunks.add(chunk.toLong());
+            CONTROLLER.forceChunk(level, beacon.pos(), chunk.x(), chunk.z(), true, true);
+            chunks.add(chunk.pack());
         }
         if (!chunks.isEmpty()) {
             LoadedChunksSavedData.get(level).set(beacon.pos(), chunks);
@@ -148,8 +148,8 @@ public final class LoadedChunks {
             return false;
         }
         for (LongIterator it = chunks.iterator(); it.hasNext(); ) {
-            ChunkPos chunk = new ChunkPos(it.nextLong());
-            CONTROLLER.forceChunk(level, pos, chunk.x, chunk.z, false, true);
+            ChunkPos chunk = ChunkPos.unpack(it.nextLong());
+            CONTROLLER.forceChunk(level, pos, chunk.x(), chunk.z(), false, true);
         }
         data.set(pos, null);
         return true;
@@ -212,7 +212,7 @@ public final class LoadedChunks {
         for (int i = 0; i < allowed.length; i++) {
             LongSet chunks = new LongOpenHashSet();
             for (ChunkPos chunk : areas.get(i).subList(0, allowed[i])) {
-                chunks.add(chunk.toLong());
+                chunks.add(chunk.pack());
             }
             assign(levels.get(i), beacons.get(i).pos(), chunks);
         }
@@ -320,8 +320,8 @@ public final class LoadedChunks {
         for (Map.Entry<BlockPos, TicketSet> entry : List.copyOf(helper.getBlockTickets().entrySet())) {
             BlockPos owner = entry.getKey();
             LongSet saved = data.get(owner);
-            removeTickets(helper, owner, ChunkRules.invalidChunks(entry.getValue().ticking(), saved), true);
-            removeTickets(helper, owner, ChunkRules.invalidChunks(entry.getValue().nonTicking(), null), false);
+            removeTickets(helper, owner, ChunkRules.invalidChunks(entry.getValue().naturalSpawning(), saved), true);
+            removeTickets(helper, owner, ChunkRules.invalidChunks(entry.getValue().normal(), null), false);
         }
     }
 

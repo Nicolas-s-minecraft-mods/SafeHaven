@@ -1,6 +1,5 @@
 package io.github.nicolasgoyon.safehaven.gametest;
 
-import io.github.nicolasgoyon.safehaven.SafeHaven;
 import io.github.nicolasgoyon.safehaven.beacon.BeaconPower;
 import io.github.nicolasgoyon.safehaven.beacon.BeaconTracker;
 import io.github.nicolasgoyon.safehaven.config.SafeHavenConfig;
@@ -9,7 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -21,15 +19,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * In-game tests of the vanilla powers of a beacon. The players in the area of the beacon get the powers. The default
  * radius for the pyramid level 2 is 38 blocks. The vanilla range is a square of 30 blocks around the beacon.
  */
-@GameTestHolder(SafeHaven.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class VanillaPowersGameTests {
     private static final int TIMEOUT = 300;
 
@@ -57,7 +51,7 @@ public final class VanillaPowersGameTests {
         HolderLookup.Provider registries = helper.getLevel().registryAccess();
         CompoundTag tag = entity.saveWithoutMetadata(registries);
         tag.putString("primary_effect", "minecraft:speed");
-        entity.loadWithComponents(tag, registries);
+        BeaconTestSupport.load(entity, tag, registries);
         return beacon;
     }
 
@@ -65,12 +59,12 @@ public final class VanillaPowersGameTests {
     private static Player addPlayer(GameTestHelper helper, BlockPos beacon, BlockPos offset, List<ChunkPos> forced) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = beacon.offset(offset);
-        ChunkPos chunk = new ChunkPos(pos);
-        if (level.setChunkForced(chunk.x, chunk.z, true)) {
+        ChunkPos chunk = ChunkPos.containing(pos);
+        if (level.setChunkForced(chunk.x(), chunk.z(), true)) {
             forced.add(chunk);
         }
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        player.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0.0F, 0.0F);
+        player.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0.0F, 0.0F);
         player.setNoGravity(true);
         level.addFreshEntity(player);
         return player;
@@ -81,7 +75,7 @@ public final class VanillaPowersGameTests {
             player.discard();
         }
         for (ChunkPos chunk : forced) {
-            helper.getLevel().setChunkForced(chunk.x, chunk.z, false);
+            helper.getLevel().setChunkForced(chunk.x(), chunk.z(), false);
         }
         BeaconTestSupport.removeBeacon(helper);
     }
@@ -98,12 +92,12 @@ public final class VanillaPowersGameTests {
         Player inVanillaRange = addPlayer(helper, beacon, IN_VANILLA_RANGE_ONLY, forced);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(
-                        inArea.hasEffect(MobEffects.MOVEMENT_SPEED), "A player in the area must get Speed"))
+                        inArea.hasEffect(MobEffects.SPEED), "A player in the area must get Speed"))
                 .thenExecute(() -> {
                     helper.assertFalse(
-                            inVanillaRange.hasEffect(MobEffects.MOVEMENT_SPEED),
+                            inVanillaRange.hasEffect(MobEffects.SPEED),
                             "A player out of the area must not get Speed");
-                    MobEffectInstance speed = inArea.getEffect(MobEffects.MOVEMENT_SPEED);
+                    MobEffectInstance speed = inArea.getEffect(MobEffects.SPEED);
                     int expected = SafeHavenConfig.SERVER.levelBonus();
                     helper.assertTrue(
                             speed != null && speed.getAmplifier() == expected,
@@ -127,12 +121,12 @@ public final class VanillaPowersGameTests {
         Player inVanillaRange = addPlayer(helper, beacon, IN_VANILLA_RANGE_ONLY, forced);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(
-                        inVanillaRange.hasEffect(MobEffects.MOVEMENT_SPEED),
+                        inVanillaRange.hasEffect(MobEffects.SPEED),
                         "A player in the vanilla range must get Speed"))
                 .thenExecute(() -> {
                     config.setVanillaPowersUseArea(true);
                     helper.assertFalse(
-                            inArea.hasEffect(MobEffects.MOVEMENT_SPEED),
+                            inArea.hasEffect(MobEffects.SPEED),
                             "A player out of the vanilla range must not get Speed");
                     cleanUp(helper, List.of(inArea, inVanillaRange), forced);
                 })
@@ -152,11 +146,11 @@ public final class VanillaPowersGameTests {
                 .thenIdle((int) BeaconTracker.UPDATE_INTERVAL + 1)
                 .thenExecute(() -> {
                     helper.assertFalse(
-                            near.hasEffect(MobEffects.MOVEMENT_SPEED), "A beacon that is off must give no power");
+                            near.hasEffect(MobEffects.SPEED), "A beacon that is off must give no power");
                     BeaconTestSupport.setStock(helper, new ItemStack(Items.AMETHYST_SHARD, 64));
                 })
                 .thenWaitUntil(() -> helper.assertTrue(
-                        near.hasEffect(MobEffects.MOVEMENT_SPEED), "A stock must turn the beacon on"))
+                        near.hasEffect(MobEffects.SPEED), "A stock must turn the beacon on"))
                 .thenExecute(() -> {
                     helper.assertFalse(
                             BeaconPower.isOff(BeaconTestSupport.beaconEntity(helper)), "The beacon must be on");
@@ -175,10 +169,10 @@ public final class VanillaPowersGameTests {
         Player near = addPlayer(helper, beacon, NEAR, forced);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(
-                        near.hasEffect(MobEffects.MOVEMENT_SPEED), "A beacon with no consumable required gives Speed"))
+                        near.hasEffect(MobEffects.SPEED), "A beacon with no consumable required gives Speed"))
                 .thenExecute(() -> {
                     config.setConsumableRequired(true);
-                    MobEffectInstance speed = near.getEffect(MobEffects.MOVEMENT_SPEED);
+                    MobEffectInstance speed = near.getEffect(MobEffects.SPEED);
                     helper.assertTrue(
                             speed != null && speed.getAmplifier() == 0, "Speed must have the vanilla amplifier 0");
                     cleanUp(helper, List.of(near), forced);

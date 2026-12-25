@@ -1,7 +1,7 @@
 package io.github.nicolasgoyon.safehaven.function;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.entity.MobSpawnType;
 
 /** The rule that tells which spawns the function "no hostile spawns" stops. */
 public final class SpawnRules {
@@ -20,7 +20,7 @@ public final class SpawnRules {
      * @param blockSpawners the value of the server option {@code noHostileSpawns.blockSpawners}
      * @return true if the function stops the spawn
      */
-    public static boolean blocks(MobCategory category, MobSpawnType type, boolean blockSpawners) {
+    public static boolean blocks(MobCategory category, EntitySpawnReason type, boolean blockSpawners) {
         if (category != MobCategory.MONSTER) {
             return false;
         }

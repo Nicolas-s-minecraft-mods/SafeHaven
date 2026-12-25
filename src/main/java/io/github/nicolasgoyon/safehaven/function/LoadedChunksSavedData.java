@@ -1,5 +1,6 @@
 package io.github.nicolasgoyon.safehaven.function;
 
+import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import io.github.nicolasgoyon.safehaven.registry.LegacyIds;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
@@ -9,20 +10,24 @@ import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.LongArrayTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 /** The saved list of the chunks that each beacon of a dimension loads. */
 public final class LoadedChunksSavedData extends SavedData {
-    private static final String NAME = "safehaven_loaded_chunks";
     private static final String TAG_BEACONS = "beacons";
     private static final String TAG_POS = "pos";
     private static final String TAG_CHUNKS = "chunks";
+
+    private static final SavedDataType<LoadedChunksSavedData> TYPE = new SavedDataType<>(
+            Identifier.fromNamespaceAndPath(SafeHavenApi.MOD_ID, "loaded_chunks"),
+            LoadedChunksSavedData::new,
+            CompoundTag.CODEC.xmap(LoadedChunksSavedData::load, LoadedChunksSavedData::save));
 
     private final Map<BlockPos, LongSet> beacons = new LinkedHashMap<>();
 
@@ -33,23 +38,20 @@ public final class LoadedChunksSavedData extends SavedData {
      * @return the saved list
      */
     public static LoadedChunksSavedData get(ServerLevel level) {
-        return LegacyIds.computeIfAbsent(
-                level.getDataStorage(), new Factory<>(LoadedChunksSavedData::new, LoadedChunksSavedData::load), NAME);
+        return LegacyIds.computeIfAbsent(level, TYPE);
     }
 
-    static LoadedChunksSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
+    static LoadedChunksSavedData load(CompoundTag tag) {
         LoadedChunksSavedData data = new LoadedChunksSavedData();
-        ListTag list = tag.getList(TAG_BEACONS, Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) {
-            CompoundTag entry = list.getCompound(i);
+        for (CompoundTag entry : tag.getListOrEmpty(TAG_BEACONS).compoundStream().toList()) {
             data.beacons.put(
-                    BlockPos.of(entry.getLong(TAG_POS)), new LongOpenHashSet(entry.getLongArray(TAG_CHUNKS)));
+                    BlockPos.of(entry.getLongOr(TAG_POS, 0L)),
+                    new LongOpenHashSet(entry.getLongArray(TAG_CHUNKS).orElse(new long[0])));
         }
         return data;
     }
 
-    @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    CompoundTag save() {
         ListTag list = new ListTag();
         beacons.forEach((pos, chunks) -> {
             CompoundTag entry = new CompoundTag();
@@ -57,6 +59,7 @@ public final class LoadedChunksSavedData extends SavedData {
             entry.put(TAG_CHUNKS, new LongArrayTag(chunks.toLongArray()));
             list.add(entry);
         });
+        CompoundTag tag = new CompoundTag();
         tag.put(TAG_BEACONS, list);
         return tag;
     }

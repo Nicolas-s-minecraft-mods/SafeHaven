@@ -22,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.entity.BeaconBeamOwner;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -111,7 +112,7 @@ public final class AreaSync {
 
     private static void sendTo(Player player) {
         if (player instanceof ServerPlayer serverPlayer) {
-            send(serverPlayer, areasNear(serverPlayer.serverLevel(), serverPlayer.getX(), serverPlayer.getZ()));
+            send(serverPlayer, areasNear(serverPlayer.level(), serverPlayer.getX(), serverPlayer.getZ()));
         }
     }
 
@@ -133,7 +134,7 @@ public final class AreaSync {
         Long2IntMap colors = new Long2IntOpenHashMap();
         Map<BlockPos, AreaSyncPayload.Area> result = new LinkedHashMap<>();
         for (ActiveBeacon beacon : BeaconTracker.activeBeacons(level)) {
-            BeaconFunction function = ModRegistries.FUNCTIONS.get(beacon.function());
+            BeaconFunction function = ModRegistries.FUNCTIONS.getValue(beacon.function());
             if (function != null && function.showsArea()) {
                 result.put(
                         beacon.pos(),
@@ -165,7 +166,7 @@ public final class AreaSync {
         long packed = pos.asLong();
         int color = knownColors.containsKey(packed) ? knownColors.get(packed) : AreaSyncPayload.Area.WHITE;
         if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof BeaconBlockEntity beacon) {
-            List<BeaconBlockEntity.BeaconBeamSection> sections = beacon.getBeamSections();
+            List<BeaconBeamOwner.Section> sections = beacon.getBeamSections();
             if (!sections.isEmpty()) {
                 color = sections.get(sections.size() - 1).getColor() & AreaSyncPayload.Area.WHITE;
             }

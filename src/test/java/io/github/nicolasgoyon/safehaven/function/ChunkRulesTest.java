@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 import org.junit.jupiter.api.Test;
 
@@ -75,8 +75,8 @@ class ChunkRulesTest {
         int z = CENTER.getMinBlockZ() + 14;
         int radius = 47;
         Set<ChunkPos> chunks = new HashSet<>(ChunkRules.areaChunks(x, z, radius));
-        for (int cx = CENTER.x - 5; cx <= CENTER.x + 5; cx++) {
-            for (int cz = CENTER.z - 5; cz <= CENTER.z + 5; cz++) {
+        for (int cx = CENTER.x() - 5; cx <= CENTER.x() + 5; cx++) {
+            for (int cz = CENTER.z() - 5; cz <= CENTER.z() + 5; cz++) {
                 ChunkPos chunk = new ChunkPos(cx, cz);
                 boolean touched = false;
                 for (int bx = chunk.getMinBlockX(); bx <= chunk.getMaxBlockX() && !touched; bx++) {
@@ -95,7 +95,7 @@ class ChunkRulesTest {
         assertEquals(chunks.size(), new HashSet<>(chunks).size());
         int last = -1;
         for (ChunkPos chunk : chunks) {
-            int distance = (chunk.x - CENTER.x) * (chunk.x - CENTER.x) + (chunk.z - CENTER.z) * (chunk.z - CENTER.z);
+            int distance = (chunk.x() - CENTER.x()) * (chunk.x() - CENTER.x()) + (chunk.z() - CENTER.z()) * (chunk.z() - CENTER.z());
             assertTrue(distance >= last, "The order must follow the distance");
             last = distance;
         }
@@ -118,9 +118,9 @@ class ChunkRulesTest {
 
     @Test
     void ticketsThatTheSavedListDoesNotContainAreInvalid() {
-        long a = CENTER.toLong();
-        long b = offset(1, 0).toLong();
-        long c = offset(2, 0).toLong();
+        long a = CENTER.pack();
+        long b = offset(1, 0).pack();
+        long c = offset(2, 0).pack();
         LongSet tickets = new LongOpenHashSet(new long[] {a, b, c});
         assertEquals(new LongOpenHashSet(new long[] {c}),
                 ChunkRules.invalidChunks(tickets, new LongOpenHashSet(new long[] {a, b})));
@@ -129,13 +129,13 @@ class ChunkRulesTest {
     }
 
     private static ChunkPos offset(int dx, int dz) {
-        return new ChunkPos(CENTER.x + dx, CENTER.z + dz);
+        return new ChunkPos(CENTER.x() + dx, CENTER.z() + dz);
     }
 
     @Test
     void onlyAnActiveBeaconWithTheFunctionKeepsItsChunks() {
-        ResourceLocation loadedChunks = ResourceLocation.fromNamespaceAndPath("safehaven", "loaded_chunks");
-        ResourceLocation other = ResourceLocation.fromNamespaceAndPath("safehaven", "no_hostile_spawns");
+        Identifier loadedChunks = Identifier.fromNamespaceAndPath("safehaven", "loaded_chunks");
+        Identifier other = Identifier.fromNamespaceAndPath("safehaven", "no_hostile_spawns");
         BlockPos pos = new BlockPos(3, 64, -7);
         assertTrue(ChunkRules.keepsChunks(new BeaconRecord(pos, 2, true, loadedChunks), loadedChunks));
         assertFalse(ChunkRules.keepsChunks(new BeaconRecord(pos, 2, false, loadedChunks), loadedChunks));

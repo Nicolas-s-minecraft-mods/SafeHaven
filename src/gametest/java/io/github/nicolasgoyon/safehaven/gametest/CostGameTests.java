@@ -1,6 +1,5 @@
 package io.github.nicolasgoyon.safehaven.gametest;
 
-import io.github.nicolasgoyon.safehaven.SafeHaven;
 import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import io.github.nicolasgoyon.safehaven.beacon.BeaconPower;
 import io.github.nicolasgoyon.safehaven.beacon.BeaconTracker;
@@ -11,7 +10,6 @@ import io.github.nicolasgoyon.safehaven.menu.BeaconMenuFunctions;
 import io.github.nicolasgoyon.safehaven.registry.ModRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -30,13 +28,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 /** In-game tests of the cost of the functions: the stock of the consumable, the consumption and the drop. */
-@GameTestHolder(SafeHaven.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class CostGameTests {
     private static final int TIMEOUT = 400;
 
@@ -105,7 +101,7 @@ public final class CostGameTests {
                             "The time of the last update of the fuel must stay");
                     helper.assertTrue(
                             loadedBeacon.getExistingData(ModRegistries.BEACON_FUNCTION)
-                                    .filter(TestFunctions.TEST.location()::equals)
+                                    .filter(TestFunctions.TEST.identifier()::equals)
                                     .isPresent(),
                             "The function must stay");
                     level.setBlockEntity(loadedBeacon);
@@ -130,7 +126,7 @@ public final class CostGameTests {
     private static HopperBlockEntity hopperTo(GameTestHelper helper, Direction side, ItemStack items) {
         BlockPos relative = BeaconTestSupport.BEACON.relative(side);
         helper.setBlock(relative, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, side.getOpposite()));
-        HopperBlockEntity hopper = helper.getBlockEntity(relative);
+        HopperBlockEntity hopper = helper.getBlockEntity(relative, HopperBlockEntity.class);
         hopper.setItem(0, items);
         return hopper;
     }
@@ -155,9 +151,14 @@ public final class CostGameTests {
                     helper.assertTrue(
                             BeaconStock.stock(BeaconTestSupport.beaconEntity(helper)).is(Items.QUARTZ),
                             "The stock must hold quartz only");
-                    IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, beacon, Direction.DOWN);
+                    ResourceHandler<ItemResource> handler =
+                            level.getCapability(Capabilities.Item.BLOCK, beacon, Direction.DOWN);
                     helper.assertTrue(handler != null, "The beacon must have an item capability");
-                    helper.assertTrue(handler.extractItem(0, 64, false).isEmpty(), "Nothing comes out");
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        int extracted = handler.extract(ItemResource.of(Items.QUARTZ), 64, transaction);
+                        transaction.commit();
+                        helper.assertValueEqual(extracted, 0, "number of items that come out");
+                    }
                     helper.assertTrue(stockCount(helper) == 5, "The stock must stay");
                     dirt.clearContent();
                     helper.setBlock(BeaconTestSupport.BEACON.east(), Blocks.AIR);
@@ -376,7 +377,7 @@ public final class CostGameTests {
     }
 
     private static void assertComparator(GameTestHelper helper, BlockPos comparator, int expected) {
-        ComparatorBlockEntity entity = helper.getBlockEntity(comparator);
+        ComparatorBlockEntity entity = helper.getBlockEntity(comparator, ComparatorBlockEntity.class);
         int signal = entity.getOutputSignal();
         helper.assertTrue(signal == expected, "The comparator must give " + expected + ", got " + signal);
     }

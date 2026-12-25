@@ -1,6 +1,6 @@
 package io.github.nicolasgoyon.safehaven.gametest;
 
-import io.github.nicolasgoyon.safehaven.SafeHaven;
+import io.github.nicolasgoyon.safehaven.api.SafeHavenApi;
 import io.github.nicolasgoyon.safehaven.beacon.BeaconRecord;
 import io.github.nicolasgoyon.safehaven.beacon.BeaconSavedData;
 import io.github.nicolasgoyon.safehaven.cost.ModTags;
@@ -15,7 +15,6 @@ import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
@@ -23,28 +22,24 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.attachment.AttachmentHolder;
 import net.neoforged.neoforge.attachment.AttachmentType;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 /** In-game tests for the ids of the saved worlds (see {@link LegacyIds}). */
-@GameTestHolder(SafeHaven.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class LegacyIdsGameTests {
     private LegacyIdsGameTests() {
     }
 
-    private static ResourceLocation legacy(String path) {
-        return ResourceLocation.fromNamespaceAndPath(LegacyIds.NAMESPACE, path);
+    private static Identifier legacy(String path) {
+        return Identifier.fromNamespaceAndPath(LegacyIds.NAMESPACE, path);
     }
 
     /** Each attachment and function of the mod has an alias with the namespace of the saved worlds. */
@@ -58,13 +53,13 @@ public final class LegacyIdsGameTests {
                 "off", ModRegistries.BEACON_OFF,
                 "owner", ModRegistries.BEACON_OWNER);
         attachments.forEach((path, attachment) -> helper.assertTrue(
-                NeoForgeRegistries.ATTACHMENT_TYPES.get(legacy(path)) == attachment.get(),
+                NeoForgeRegistries.ATTACHMENT_TYPES.getValue(legacy(path)) == attachment.get(),
                 "The id beaconhold:" + path + " must give the attachment " + path));
         helper.assertTrue(
-                ModRegistries.FUNCTIONS.get(legacy("no_hostile_spawns")) == ModFunctions.NO_HOSTILE_SPAWNS.get(),
+                ModRegistries.FUNCTIONS.getValue(legacy("no_hostile_spawns")) == ModFunctions.NO_HOSTILE_SPAWNS.get(),
                 "The id beaconhold:no_hostile_spawns must give the function");
         helper.assertTrue(
-                ModRegistries.FUNCTIONS.get(legacy("loaded_chunks")) == ModFunctions.LOADED_CHUNKS.get(),
+                ModRegistries.FUNCTIONS.getValue(legacy("loaded_chunks")) == ModFunctions.LOADED_CHUNKS.get(),
                 "The id beaconhold:loaded_chunks must give the function");
         helper.assertTrue(
                 ModRegistries.FUNCTIONS.resolve(legacy("loaded_chunks")).equals(ModFunctions.LOADED_CHUNKS.getId()),
@@ -91,7 +86,7 @@ public final class LegacyIdsGameTests {
                                 new ItemStack(Items.QUARTZ, 5))
                         .getOrThrow());
         tag.put(AttachmentHolder.ATTACHMENTS_NBT_KEY, attachments);
-        beacon.loadWithComponents(tag, level.registryAccess());
+        BeaconTestSupport.load(beacon, tag, level.registryAccess());
 
         helper.assertValueEqual(
                 beacon.getExistingData(ModRegistries.BEACON_FUNCTION).orElse(null),
@@ -107,7 +102,8 @@ public final class LegacyIdsGameTests {
     @GameTest(template = "empty", timeoutTicks = 20)
     public static void savedListOfASavedWorldGivesTheData(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        String name = "safehaven_gametest_saved_world";
+        Identifier id = Identifier.fromNamespaceAndPath(SafeHavenApi.MOD_ID, "gametest_saved_world");
+        SavedDataType<BeaconSavedData> type = BeaconSavedData.type(id);
         BlockPos pos = new BlockPos(11, 70, -4);
         ListTag beacons = new ListTag();
         beacons.add(new BeaconRecord(pos, 3, true, legacy("loaded_chunks")).save());
@@ -115,26 +111,24 @@ public final class LegacyIdsGameTests {
         data.put("beacons", beacons);
         CompoundTag file = new CompoundTag();
         file.put("data", data);
-        file.putInt("DataVersion", SharedConstants.getCurrentVersion().getDataVersion().getVersion());
-        Path folder = DimensionType.getStorageFolder(
-                        level.dimension(), level.getServer().getWorldPath(LevelResource.ROOT))
-                .resolve("data");
+        file.putInt("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
+        Path folder = LegacyIds.savedDataFolder(level.getServer().getWorldPath(LevelResource.ROOT), level.dimension());
         try {
             Files.createDirectories(folder);
-            NbtIo.writeCompressed(file, folder.resolve(LegacyIds.savedDataName(name) + ".dat"));
+            NbtIo.writeCompressed(file, folder.resolve(LegacyIds.savedDataFiles(id).getLast()));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
 
-        BeaconSavedData saved = LegacyIds.computeIfAbsent(level.getDataStorage(), BeaconSavedData.FACTORY, name);
+        BeaconSavedData saved = LegacyIds.computeIfAbsent(level, type);
         BeaconRecord beacon = saved.get(pos);
         helper.assertTrue(beacon != null, "The saved list must contain the beacon of the saved world");
         helper.assertValueEqual(beacon.function(), ModFunctions.LOADED_CHUNKS.getId(), "function of the beacon");
         helper.assertValueEqual(beacon.pyramidLevel(), 3, "pyramid level of the beacon");
         helper.assertTrue(
-                level.getDataStorage().get(BeaconSavedData.FACTORY, name) == saved,
-                "The dimension must keep the list with the name of the mod");
-        helper.assertTrue(saved.isDirty(), "The dimension must save the list with the name of the mod");
+                level.getDataStorage().get(type) == saved,
+                "The dimension must keep the list with the id of the mod");
+        helper.assertTrue(saved.isDirty(), "The dimension must save the list with the id of the mod");
         helper.succeed();
     }
 

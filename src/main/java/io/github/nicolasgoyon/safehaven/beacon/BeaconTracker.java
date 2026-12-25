@@ -20,8 +20,8 @@ import java.util.Optional;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffect;
@@ -89,7 +89,7 @@ public final class BeaconTracker {
                 ? wasOn
                 : before != null
                         && before.active()
-                        && current.filter(function -> function.location().equals(before.function()))
+                        && current.filter(function -> function.identifier().equals(before.function()))
                                 .isPresent();
         if (BeaconLoadRules.keepsSavedState(((BeaconLoadState) beacon).safehaven$loadState(), savedActive)) {
             return;
@@ -110,7 +110,7 @@ public final class BeaconTracker {
                         pos,
                         pyramidLevel,
                         active && levelAllows(function, pyramidLevel),
-                        function.location(),
+                        function.identifier(),
                         BeaconOwner.get(beacon)))
                 .orElse(null);
         apply(level, data, pos, before, after);
@@ -169,7 +169,7 @@ public final class BeaconTracker {
                 .map(BeaconTracker::functionKey);
     }
 
-    private static ResourceKey<BeaconFunction> functionKey(ResourceLocation id) {
+    private static ResourceKey<BeaconFunction> functionKey(Identifier id) {
         return ResourceKey.create(SafeHavenApi.FUNCTION_REGISTRY_KEY, id);
     }
 
@@ -194,7 +194,7 @@ public final class BeaconTracker {
             ServerLevel level, BlockPos pos, ResourceKey<BeaconFunction> function) {
         List<ActiveBeacon> result = new ArrayList<>();
         for (BeaconRecord beacon : indexedAreas(level, pos)) {
-            if (beacon.function().equals(function.location())) {
+            if (beacon.function().equals(function.identifier())) {
                 result.add(toActiveBeacon(beacon));
             }
         }
@@ -211,7 +211,7 @@ public final class BeaconTracker {
      */
     public static boolean isCovered(ServerLevel level, BlockPos pos, ResourceKey<BeaconFunction> function) {
         for (BeaconRecord beacon : indexedAreas(level, pos)) {
-            if (beacon.function().equals(function.location())) {
+            if (beacon.function().equals(function.identifier())) {
                 return true;
             }
         }
@@ -280,7 +280,7 @@ public final class BeaconTracker {
      */
     public static boolean setFunction(ServerLevel level, BlockPos pos, @Nullable ResourceKey<BeaconFunction> function) {
         if (function != null && !ModRegistries.FUNCTIONS.containsKey(function)) {
-            throw new IllegalArgumentException("Unknown beacon function: " + function.location());
+            throw new IllegalArgumentException("Unknown beacon function: " + function.identifier());
         }
         if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof BeaconBlockEntity beacon)) {
             return false;
@@ -288,8 +288,8 @@ public final class BeaconTracker {
         if (function == null) {
             beacon.removeData(ModRegistries.BEACON_FUNCTION);
         } else {
-            beacon.setData(ModRegistries.BEACON_FUNCTION, function.location());
-            removeReplacedPowers(beacon, Objects.requireNonNull(ModRegistries.FUNCTIONS.get(function)).slot());
+            beacon.setData(ModRegistries.BEACON_FUNCTION, function.identifier());
+            removeReplacedPowers(beacon, Objects.requireNonNull(ModRegistries.FUNCTIONS.getValue(function)).slot());
         }
         update(level, beacon);
         if (((BeaconLoadState) beacon).safehaven$loadState() == BeaconLoadRules.READY) {
@@ -328,7 +328,7 @@ public final class BeaconTracker {
      * @return true if the power can be active at this level. An unknown power gives false.
      */
     public static boolean levelAllows(ResourceKey<BeaconFunction> function, int pyramidLevel) {
-        BeaconFunction power = ModRegistries.FUNCTIONS.get(function);
+        BeaconFunction power = ModRegistries.FUNCTIONS.getValue(function);
         return power != null && PowerSelectionRule.isAvailable(power.slot(), power.minPyramidLevel(), pyramidLevel);
     }
 }
