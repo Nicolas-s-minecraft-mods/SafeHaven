@@ -95,6 +95,7 @@ public final class LegacyIdsGameTests {
         helper.assertValueEqual(beacon.getData(ModRegistries.BEACON_FUEL), 77, "fuel of the beacon");
         ItemStack stock = beacon.getData(ModRegistries.BEACON_STOCK);
         helper.assertTrue(stock.is(Items.QUARTZ) && stock.getCount() == 5, "The beacon must keep its stock");
+        BeaconTestSupport.removeBeacon(helper);
         helper.succeed();
     }
 

@@ -59,9 +59,11 @@ public final class NoHostileSpawnsGameTests {
         return beacon;
     }
 
+    /** Checks that the beacon of the test is active. The area of a different beacon is not sufficient. */
     private static void waitUntilActive(GameTestHelper helper, BlockPos beacon) {
         helper.assertTrue(
-                SafeHavenApi.isCovered(helper.getLevel(), beacon, ModFunctions.NO_HOSTILE_SPAWNS.getKey()),
+                SafeHavenApi.beaconsCovering(helper.getLevel(), beacon, ModFunctions.NO_HOSTILE_SPAWNS.getKey()).stream()
+                        .anyMatch(active -> active.pos().equals(beacon)),
                 "The beacon must be active");
     }
 
