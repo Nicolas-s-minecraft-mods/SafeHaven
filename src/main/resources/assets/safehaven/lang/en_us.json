@@ -84,7 +84,7 @@
   "commands.safehaven.function.no_beacon": "There is no beacon at %s.",
   "commands.safehaven.function.set": "The beacon at %s has the mod power %s now. The power takes the place of the vanilla powers of its slot.",
   "commands.safehaven.function.unknown": "There is no mod power with the id %s.",
-  "fml.menu.mods.info.description.safehaven": "More functions for the beacon: no hostile spawns and loaded chunks. A consumable keeps the beacon on and gives a larger area and stronger vanilla powers. An API lets other mods add functions.",
+  "neoforge.screen.mods.info.description.safehaven": "More functions for the beacon: no hostile spawns and loaded chunks. A consumable keeps the beacon on and gives a larger area and stronger vanilla powers. An API lets other mods add functions.",
   "hud.safehaven.low_stock": "A beacon near you has a low stock: %s game days left.",
   "screen.safehaven.beacon.chunks": "Chunks: %s/%s",
   "screen.safehaven.beacon.chunks.owner": "Owner: %s/%s",

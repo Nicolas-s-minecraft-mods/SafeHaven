@@ -84,7 +84,7 @@
   "commands.safehaven.function.no_beacon": "Il n'y a pas de balise en %s.",
   "commands.safehaven.function.set": "La balise en %s a maintenant le pouvoir de mod %s. Le pouvoir prend la place des pouvoirs vanilla de son emplacement.",
   "commands.safehaven.function.unknown": "Il n'y a pas de pouvoir de mod avec l'identifiant %s.",
-  "fml.menu.mods.info.description.safehaven": "Plus de fonctions pour la balise : pas d'apparition hostile et chunks chargés. Un consommable garde la balise allumée et donne une zone plus grande et des pouvoirs vanilla plus forts. Une API permet à d'autres mods d'ajouter des fonctions.",
+  "neoforge.screen.mods.info.description.safehaven": "Plus de fonctions pour la balise : pas d'apparition hostile et chunks chargés. Un consommable garde la balise allumée et donne une zone plus grande et des pouvoirs vanilla plus forts. Une API permet à d'autres mods d'ajouter des fonctions.",
   "hud.safehaven.low_stock": "Une balise proche a un stock bas : il reste %s jours de jeu.",
   "screen.safehaven.beacon.chunks": "Chunks : %s/%s",
   "screen.safehaven.beacon.chunks.owner": "Propriétaire : %s/%s",
